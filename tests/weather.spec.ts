@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { modeOf, forecastAt, sunPosition, conditions } from '../src/weather/forecast.ts';
+import { modeOf, forecastAt, sunPosition, conditions, isForecast, description } from '../src/weather/forecast.ts';
 import { showcaseForecast } from './fixtures/weather.ts';
 
 test('maps WMO weather codes to simulation modes', () => {
@@ -13,4 +13,16 @@ test('hourly forecast selection and daylight arc', () => {
   expect(conditions(hour,null).mode).toBe('snowy');
   expect(sunPosition(f,'2026-01-01T08:00').solar).toBeCloseTo(0);
   expect(sunPosition(f,'2026-01-01T12:30').solar).toBeCloseTo(1);
+});
+
+test('rejects incomplete or inconsistent API responses and tolerates missing measurements', () => {
+  const f=showcaseForecast();
+  expect(isForecast(f)).toBe(true);
+  expect(isForecast({...f,hourly:{time:f.hourly.time}})).toBe(false);
+  expect(isForecast({...f,daily:{...f.daily,temperature_2m_min:[1]}})).toBe(false);
+  f.current.weather_code=null;
+  expect(isForecast(f)).toBe(true);
+  expect(conditions(f,null).mode).toBe('cloudy');
+  expect(description(null)).toBe('Unavailable');
+  expect(forecastAt(f,999).current.time).toBe(f.hourly.time.at(-1));
 });

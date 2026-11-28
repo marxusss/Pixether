@@ -50,12 +50,12 @@ export function renderPanels(panels: Panel[], scale: number, mobile: boolean, st
           text(p,'CURRENT',24,27,12,650,'left',true);
           if(w>700){
             text(p,temp(c?.temperature_2m),28,94,64,750);
-            text(p,c?description(Number(c.weather_code)):'Loading forecast',w*.25,63,24,650);
+            text(p,c?description(c.weather_code):'Loading forecast',w*.25,63,24,650);
             text(p,'H '+temp(d?.temperature_2m_max[0])+' L '+temp(d?.temperature_2m_min[0]),w*.25,98,16,550);
             text(p,'FEELS '+temp(c?.apparent_temperature),w*.25,120,16,550);
           }else{
             text(p,temp(c?.temperature_2m),24,mobile?79:92,mobile?56:68,750);
-            text(p,c?description(Number(c.weather_code)):'Loading forecast',24,hh-85,18,650);
+            text(p,c?description(c.weather_code):'Loading forecast',24,hh-85,18,650);
             text(p,'H '+temp(d?.temperature_2m_max[0])+' L '+temp(d?.temperature_2m_min[0]),24,hh-60,13,550);
             text(p,'FEELS '+temp(c?.apparent_temperature),w-24,hh-60,13,550,'right');
           }
@@ -67,9 +67,9 @@ export function renderPanels(panels: Panel[], scale: number, mobile: boolean, st
           if(!h){text(p,'Loading forecast',18,45);break}
           if(expanded&&forecastDetail){
             const k=hourlyIndex+selected,fc=forecastDetail.current,showH=mobile?156:190;
-            mini(p,10,31,w-20,showH,Number(fc.weather_code),!!Number(fc.is_day),'current',Math.max(.1,Number(h.precipitation_probability[k]??0)/100),0,0,sunPosition(forecast,String(fc.time)));
+            mini(p,10,31,w-20,showH,fc.weather_code??3,!!Number(fc.is_day),'current',Math.max(.1,Number(h.precipitation_probability[k]??0)/100),0,0,sunPosition(forecast,String(fc.time)));
             text(p,!playback?'NOW':String(fc.time).slice(11,16),20,47,mobile?10:13,650,'left',true);
-            text(p,description(Number(fc.weather_code)),mobile?100:150,47,mobile?12:17,650);
+            text(p,description(fc.weather_code),mobile?100:150,47,mobile?12:17,650);
             text(p,temp(fc.temperature_2m),20,mobile?87:94,mobile?25:34,750);
             const detailY=mobile?118:137;
             text(p,'FEELS '+temp(fc.apparent_temperature)+'  RH '+num(fc.relative_humidity_2m)+'%',20,detailY,mobile?11:16,600);
@@ -84,7 +84,7 @@ export function renderPanels(panels: Panel[], scale: number, mobile: boolean, st
             for(let j=0;j<12;j++){
               const a=hourlyIndex+j;if(!h.time[a])break;
               const x=10+j%cols*cw,yy=y+Math.floor(j/cols)*rh;
-              mini(p,x+2,yy+2,cw-4,rh-4,h.weather_code[a],h.is_day[a]===1,'weather',Math.max(.1,Number(h.precipitation_probability[a]??0)/100),0,terrainFor(String(h.time[a]).slice(0,10),j),sunPosition(forecast,String(h.time[a])));
+              mini(p,x+2,yy+2,cw-4,rh-4,(h.weather_code[a]??3),h.is_day[a]===1,'weather',Math.max(.1,Number(h.precipitation_probability[a]??0)/100),0,terrainFor(String(h.time[a]).slice(0,10),j),sunPosition(forecast,String(h.time[a])));
               text(p,j===0?'NOW':String(h.time[a]).slice(11,16),x+cw/2,yy+12,11,700,'center',true);
               text(p,temp(h.temperature_2m[a])+'  '+num(h.precipitation_probability[a])+'%',x+cw/2,yy+rh*.64,mobile?11:16,700,'center');
               if(j===selected)bar(p,x+3,yy+rh-4,cw-6,2,true);
@@ -94,7 +94,7 @@ export function renderPanels(panels: Panel[], scale: number, mobile: boolean, st
             const cols=compact?3:6,cw=(w-20)/cols,rh=compact?39:(hh-37)/2;
             for(let j=0;j<(compact?3:12);j++){
               const k=hourlyIndex+j;if(!h.time[k])break;const x=10+j%cols*cw,y=29+Math.floor(j/cols)*rh;
-              mini(p,x+3,y+3,cw-6,rh-7,h.weather_code[k],h.is_day[k]===1,'weather',Math.max(.1,Number(h.precipitation_probability[k]??50)/100),0,terrainFor(String(h.time[k]).slice(0,10),j),sunPosition(forecast,String(h.time[k])));
+              mini(p,x+3,y+3,cw-6,rh-7,(h.weather_code[k]??3),h.is_day[k]===1,'weather',Math.max(.1,Number(h.precipitation_probability[k]??50)/100),0,terrainFor(String(h.time[k]).slice(0,10),j),sunPosition(forecast,String(h.time[k])));
               if(compact)text(p,(j===0?'NOW':String(h.time[k]).slice(11,16))+' '+temp(h.temperature_2m[k]),x+cw/2,y+rh*.5,11,700,'center');
               else{text(p,j===0?'NOW':String(h.time[k]).slice(11,16),x+cw/2,y+16,13,650,'center',true);text(p,temp(h.temperature_2m[k]),x+cw/2,y+rh*.53,18,700,'center');text(p,num(h.precipitation_probability[k])+'%',x+cw/2,y+rh*.75,12,600,'center',true);}
               target(p,'hour:'+j,x,y,cw,rh);
@@ -116,7 +116,7 @@ export function renderPanels(panels: Panel[], scale: number, mobile: boolean, st
             const cols=mobile?3:6,cw=(w-20)/cols,rh=mobile?56:120;
             shown.slice(0,6).forEach(({time,k},n)=>{
               const x=10+n%cols*cw,y=58+Math.floor(n/cols)*rh;
-              mini(p,x+2,y+2,cw-4,rh-5,h!.weather_code[k],h!.is_day[k]===1,'weather',Math.max(.1,Number(h!.precipitation_probability[k]??0)/100),0,terrainFor(date,n),sunPosition(forecast,time));
+              mini(p,x+2,y+2,cw-4,rh-5,(h!.weather_code[k]??3),h!.is_day[k]===1,'weather',Math.max(.1,Number(h!.precipitation_probability[k]??0)/100),0,terrainFor(date,n),sunPosition(forecast,time));
               text(p,time.slice(11,16),x+cw/2,y+12,mobile?9:12,650,'center',true);
               text(p,temp(h!.temperature_2m[k])+' '+num(h!.precipitation_probability[k])+'%',x+cw/2,y+rh*.59,mobile?10:15,700,'center');
             });
@@ -131,7 +131,7 @@ export function renderPanels(panels: Panel[], scale: number, mobile: boolean, st
             const first=j<3,rh=compact?39:first?large:small,span=rows?w-16:(w-16)/(first?3:4);
             const y=base+(compact?0:rows?(first?j*large:3*large+(j-3)*small):first?0:large),mid=y+rh/2,x=8+(rows?0:(first?j:j-3)*span);
             const label=j===0?'TODAY':new Date(d.time[j]+'T12:00:00').toLocaleDateString('en',{weekday:'short'}).toUpperCase();
-            mini(p,x+2,y+2,span-4,rh-5,d.weather_code[j],true,'weather',Math.max(.1,Number(d.precipitation_probability_max[j]??50)/100),0,terrainFor(String(d.time[j]).slice(0,7),j),sunPosition(forecast,d.time[j]+'T12:00'));
+            mini(p,x+2,y+2,span-4,rh-5,(d.weather_code[j]??3),true,'weather',Math.max(.1,Number(d.precipitation_probability_max[j]??50)/100),0,terrainFor(String(d.time[j]).slice(0,7),j),sunPosition(forecast,d.time[j]+'T12:00'));
             if(compact)text(p,label+' '+temp(d.temperature_2m_max[j]),x+span/2,mid,11,700,'center');
             else if(rows){text(p,label,x+12,mid,first?15:12,650);text(p,num(d.precipitation_probability_max[j])+'%',w*.59,mid,12,600,'center',true);text(p,temp(d.temperature_2m_min[j]),w*.79,mid,14,600,'center');text(p,temp(d.temperature_2m_max[j]),w-17,mid,15,700,'right',true);}
             else{text(p,label,x+12,y+17,first?15:12,650);text(p,num(d.precipitation_probability_max[j])+'%',x+span-10,y+17,12,600,'right',true);text(p,temp(d.temperature_2m_min[j])+' / '+temp(d.temperature_2m_max[j]),x+span/2,y+rh*.60,first?18:13,700,'center');}

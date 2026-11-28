@@ -1,4 +1,4 @@
-import {getForecast, type Forecast, type Place} from './forecast.ts';
+import {getForecast,isForecast, type Forecast, type Place} from './forecast.ts';
 export const FORECAST_REFRESH_MS=15*60*1000;
 type CachedForecast={at:number;data:Forecast};
 const CACHE_KEY='pixether:forecasts:v1';
@@ -9,7 +9,7 @@ function loadCache(){
     const entries=JSON.parse(localStorage.getItem(CACHE_KEY)??'[]') as [string,CachedForecast][];
     if(!Array.isArray(entries))return;
     for(const [key,entry] of entries.slice(0,8)){
-      if(typeof key==='string'&&Number.isFinite(entry?.at)&&entry.data?.current&&Array.isArray(entry.data.hourly?.time)&&Array.isArray(entry.data.daily?.time)&&Date.now()-entry.at<86400000&&Date.now()>=entry.at)cache.set(key,entry);
+      if(typeof key==='string'&&Number.isFinite(entry?.at)&&isForecast(entry.data)&&Date.now()-entry.at<86400000&&Date.now()>=entry.at)cache.set(key,entry);
     }
   }catch{/* Storage can be disabled or cleared; memory cache still works. */}
 }
