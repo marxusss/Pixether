@@ -4,8 +4,11 @@ const production = process.env.PIXETHER_PRODUCTION === '1';
 
 export default defineConfig({
   testMatch: production
-    ? '**/production.spec.ts'
-    : ['**/pixether-gpu.spec.ts', '**/weather-refresh.spec.ts', '**/weather.spec.ts'],
+    ? process.env.PIXETHER_LIVE === '1'
+      ? '**/browser/live-api.spec.ts'
+      : '**/browser/production.spec.ts'
+    : '**/*.spec.ts',
+  testIgnore: production ? [] : ['**/browser/production.spec.ts', '**/browser/live-api.spec.ts'],
   testDir: 'tests',
   timeout: 180000,
   workers: 1,

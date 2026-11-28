@@ -11,8 +11,8 @@
     "format": "prettier --write src tests scripts index.html vite.config.ts playwright.config.ts",
     "format:check": "prettier --check src tests scripts index.html vite.config.ts playwright.config.ts",
     "typecheck": "tsc --noEmit",
-    "test:unit": "playwright test tests/weather.spec.ts",
-    "test:browser": "playwright test tests/pixether-gpu.spec.ts tests/weather-refresh.spec.ts"
+    "test:unit": "playwright test tests/unit",
+    "test:browser": "playwright test tests/browser"
   },
   "dependencies": {
     "@typegpu/kit": "0.1.0",

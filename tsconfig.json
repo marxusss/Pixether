@@ -17,10 +17,14 @@
       "ESNext.Disposable"
     ],
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "include": [
     "src",
-    "vite.config.ts"
+    "vite.config.ts",
+    "tests",
+    "playwright.config.ts"
   ]
 }

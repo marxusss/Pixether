@@ -1,5 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { showcaseForecast } from './fixtures/weather.ts';
+import { showcaseForecast } from '../fixtures/weather.ts';
+
+declare global {
+  interface Window {
+    __weatherVisibility?: (hidden: boolean, advance?: number) => void;
+    __weatherDelays?: number[];
+  }
+}
 
 test('weather refresh policy', async ({ page }) => {
   let calls = 0;
@@ -13,15 +20,15 @@ test('weather refresh policy', async ({ page }) => {
       configurable: true,
       value: () => {},
     });
-    (window as any).__weatherVisibility = (value: boolean, advance = 0) => {
+    window.__weatherVisibility = (value: boolean, advance = 0) => {
       hidden = value;
       offset += advance;
       document.dispatchEvent(new Event('visibilitychange'));
     };
     const schedule = window.setTimeout.bind(window);
     const delays: number[] = [];
-    (window as any).__weatherDelays = delays;
-    window.setTimeout = ((fn: TimerHandler, delay?: number, ...args: any[]) => {
+    window.__weatherDelays = delays;
+    window.setTimeout = ((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
       if (delay && delay > 60000) delays.push(delay);
       return schedule(fn, delay, ...args);
     }) as typeof window.setTimeout;
@@ -30,27 +37,25 @@ test('weather refresh policy', async ({ page }) => {
     calls++;
     return route.fulfill({ json: showcaseForecast() });
   });
-  const loaded = () => page.evaluate(() => (window as any).__pixetherUI()?.condition);
+  const loaded = () => page.evaluate(() => window.__pixetherUI?.()?.condition);
   await page.goto('/');
   await expect.poll(loaded).toBe('Rain');
   expect(calls).toBe(1);
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        (window as any).__weatherDelays.some((v: number) => v > 899000 && v <= 900000),
-      ),
+      page.evaluate(() => window.__weatherDelays!.some((v: number) => v > 899000 && v <= 900000)),
     )
     .toBe(true);
   await page.reload();
   await expect.poll(loaded).toBe('Rain');
   expect(calls).toBe(1);
-  await page.evaluate(() => (window as any).__weatherVisibility(true, 16 * 60 * 1000));
+  await page.evaluate(() => window.__weatherVisibility!(true, 16 * 60 * 1000));
   await page.waitForTimeout(300);
   expect(calls).toBe(1);
-  await page.evaluate(() => (window as any).__weatherVisibility(false));
+  await page.evaluate(() => window.__weatherVisibility!(false));
   await expect.poll(() => calls).toBe(2);
-  await page.evaluate(() => (window as any).__weatherVisibility(true));
-  await page.evaluate(() => (window as any).__weatherVisibility(false));
+  await page.evaluate(() => window.__weatherVisibility!(true));
+  await page.evaluate(() => window.__weatherVisibility!(false));
   await page.waitForTimeout(300);
   expect(calls).toBe(2);
 });

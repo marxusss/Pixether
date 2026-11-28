@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { showcaseForecast } from './fixtures/weather.ts';
-import { Matter } from '../src/simulation/materials.ts';
+import { showcaseForecast, multiDayForecast } from '../fixtures/weather.ts';
+import { browserControls, type Inspection } from './helpers.ts';
+import { Matter, Brush } from '../../src/simulation/materials.ts';
 test('scene-native weather instrument on WebGPU', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => {
@@ -12,22 +13,12 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     if (m.type() === 'error') console.log('BROWSER ERROR', m.text());
   });
   mkdirSync('test-results/captures', { recursive: true });
-  const report: any = {};
-  const state = () => page.evaluate(() => (window as any).__pixetherUI());
-  const inspect = () => page.evaluate(async () => await (window as any).__pixetherInspect());
-  const count = (s: any, m: number) =>
+  const report: Record<string, unknown> = {};
+  const { state, inspect, panel, click, capture, waitForScene } = browserControls(page);
+  const count = (s: Inspection, m: number) =>
     s.cells.filter((x: number, i: number) => x === m && !s.chambers[i]).length;
-  const click = async (id: string) => {
-    let h = (await state()).hits.find((h: any) => h.id === id);
-    if (id.startsWith('weather:')) {
-      await page.evaluate((mode) => (window as any).__pixetherPreview(mode), id.slice(8));
-      return;
-    }
-    if (!h) throw Error('Missing control ' + id);
-    await page.mouse.click(h.rect.x + h.rect.w / 2, h.rect.y + h.rect.h / 2);
-  };
   const drag = async () => {
-    const p = (await state()).panels.find((p: any) => p.id === 'current');
+    const p = await panel('current');
     await page.mouse.move(p.x + p.w / 2 - 32, p.y - p.h / 2 + 25);
     await page.mouse.down();
     await page.mouse.move(p.x + p.w / 2 - 112, p.y - p.h / 2 - 85, { steps: 28 });
@@ -35,12 +26,6 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await page.mouse.up();
     await page.waitForTimeout(300);
   };
-  const capture = (name: string) =>
-    page.screenshot({
-      path: 'test-results/captures/weather-' + name + '.jpg',
-      type: 'jpeg',
-      quality: 92,
-    });
   try {
     await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
       route.fulfill({ json: showcaseForecast() }),
@@ -66,16 +51,7 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
       });
     });
     await page.goto('/');
-    await expect
-      .poll(
-        async () => {
-          const s = await state();
-          if (s?.error) throw Error(s.error);
-          return s?.frames ?? 0;
-        },
-        { timeout: 60000 },
-      )
-      .toBeGreaterThan(20);
+    await waitForScene();
     await expect
       .poll(async () => (await state()).condition, { timeout: 15000 })
       .not.toBe('Loading forecast');
@@ -106,9 +82,19 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
       (n: number, i: number) => n === 3 && snap.mask[i] !== 0,
     ).length;
     expect(report.waterInside).toBe(0);
-    report.tones = [...new Set(snap.mask.filter(Boolean))];
-    expect(report.tones.length).toBe(4);
+    const tones = [...new Set(snap.mask.filter(Boolean))];
+    report.tones = tones;
+    expect(tones.length).toBe(4);
     await capture('rain');
+    await click('lock');
+    expect((await state()).locked).toBe(true);
+    const lockedPanel = await panel('current');
+    await drag();
+    const afterLockedDrag = await panel('current');
+    expect(afterLockedDrag.x).toBeCloseTo(lockedPanel.x, 3);
+    expect(afterLockedDrag.y).toBeCloseTo(lockedPanel.y, 3);
+    await click('lock');
+    expect((await state()).locked).toBe(false);
     await page.waitForTimeout(18000);
     const sustained = await inspect();
     report.sustainedRain = count(sustained, Matter.water);
@@ -122,28 +108,25 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     expect(report.changedObstacleCells).toBeGreaterThan(100);
     const s = await state();
     const a = s.arena;
-    report.cardProtected = s.panels.every((p: any) =>
+    report.cardProtected = s.panels.every((p) =>
       p.vertices.every(
-        (v: any) =>
-          v.x >= a.x - 1 && v.x <= a.x + a.w + 1 && v.y >= a.y - 1 && v.y <= a.y + a.h + 1,
+        (v) => v.x >= a.x - 1 && v.x <= a.x + a.w + 1 && v.y >= a.y - 1 && v.y <= a.y + a.h + 1,
       ),
     );
     report.minVertex = Math.min(
-      ...s.panels.flatMap((p: any) =>
-        p.vertices.map((v: any) => Math.min(v.x, v.y, 1440 - v.x, 900 - v.y)),
-      ),
+      ...s.panels.flatMap((p) => p.vertices.map((v) => Math.min(v.x, v.y, 1440 - v.x, 900 - v.y))),
     );
     expect(report.cardProtected).toBe(true);
     await capture('drag');
     await click('reset');
-    const d0 = (await state()).panels.find((p: any) => p.id === 'daily');
+    const d0 = await panel('daily');
     await page.mouse.move(d0.x + d0.w / 2 - 25, d0.y - d0.h / 2 + 22);
     await page.mouse.down();
     await page.mouse.move(d0.x + d0.w / 2 - 85, d0.y + d0.h / 2 + 95, { steps: 35 });
     await page.waitForTimeout(650);
     await page.mouse.up();
     await page.waitForTimeout(450);
-    const d1 = (await state()).panels.find((p: any) => p.id === 'daily');
+    const d1 = await panel('daily');
     report.weekRotation = d1.angle;
     report.weekVerticalTravel = d1.y - d0.y;
     expect(Math.abs(d1.angle)).toBeGreaterThan(0.025);
@@ -153,23 +136,24 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await click('weather:snowy');
     await page.waitForTimeout(5500);
     await capture('snow');
-    await page.evaluate(() => (window as any).__pixetherHold(true));
+    await page.evaluate(() => window.__pixetherHold!(true));
     await page.waitForTimeout(300);
     const before = await inspect();
     await drag();
     const after = await inspect();
-    report.snowConservation = {
+    const snowConservation = {
       before: count(before, Matter.sand),
       after: count(after, Matter.sand),
       ...after.displacement,
     };
-    expect(report.snowConservation.before).toBeGreaterThan(100);
+    report.snowConservation = snowConservation;
+    expect(snowConservation.before).toBeGreaterThan(100);
     expect(after.displacement.overflow).toBe(0);
     expect(after.displacement.queued).toBe(0);
-    expect(report.snowConservation.after).toBe(report.snowConservation.before);
+    expect(snowConservation.after).toBe(snowConservation.before);
     await capture('snow-drag');
     await click('reset');
-    await page.evaluate(() => (window as any).__pixetherHold(false));
+    await page.evaluate(() => window.__pixetherHold!(false));
     await click('weather:foggy');
     await page.waitForTimeout(4000);
     report.fog = count(await inspect(), Matter.mist);
@@ -178,14 +162,14 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await click('weather:clear');
     await page.waitForTimeout(1500);
     await capture('clear');
-    const loc0 = (await state()).panels.find((p: any) => p.id === 'location');
+    const loc0 = await panel('location');
     await page.mouse.move(loc0.x, loc0.y);
     await page.mouse.down();
     await page.mouse.move(loc0.x + 240, loc0.y + 30, { steps: 32 });
     await page.waitForTimeout(900);
     await page.mouse.up();
     await page.waitForTimeout(300);
-    const loc1 = (await state()).panels.find((p: any) => p.id === 'location');
+    const loc1 = await panel('location');
     report.locationTravel = Math.hypot(loc1.x - loc0.x, loc1.y - loc0.y);
     expect(report.locationTravel).toBeGreaterThan(40);
     await drag();
@@ -203,14 +187,14 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     expect(report.maxPenetration).toBeLessThanOrEqual(0.55);
     await capture('location-drag');
     await click('reset');
-    const ctrl0 = (await state()).panels.find((p: any) => p.id === 'controls');
+    const ctrl0 = await panel('controls');
     await page.mouse.move(ctrl0.x, ctrl0.y - ctrl0.h / 2 + 3);
     await page.mouse.down();
     await page.mouse.move(ctrl0.x + 180, ctrl0.y - ctrl0.h / 2 - 40, { steps: 20 });
     await page.waitForTimeout(500);
     await page.mouse.up();
     await page.waitForTimeout(300);
-    const ctrl1 = (await state()).panels.find((p: any) => p.id === 'controls');
+    const ctrl1 = await panel('controls');
     report.controlsTravel = Math.hypot(ctrl1.x - ctrl0.x, ctrl1.y - ctrl0.y);
     expect(report.controlsTravel).toBeGreaterThan(20);
     await capture('controls-drag');
@@ -218,22 +202,23 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await click('weather:night');
     await page.waitForTimeout(1500);
     await capture('night');
-    await click('brush:1');
+    await click('brush:' + Brush.rock);
     await page.mouse.move(45, 300);
     await page.mouse.down();
     await page.mouse.move(45, 510, { steps: 24 });
     await page.mouse.up();
     await page.waitForTimeout(400);
-    const region = (s: any) =>
+    const region = (s: Inspection) =>
       s.cells.reduce((sum: number, n: number, i: number) => {
         const x = s.view.left + (((i % s.width) + 0.5) * s.view.width) / s.width,
           y = s.view.top + ((Math.floor(i / s.width) + 0.5) * s.view.height) / s.height;
-        return sum + (n === 1 && x >= 25 && x <= 65 && y >= 280 && y <= 530 ? 1 : 0);
+        return sum + (n === Matter.rock && x >= 25 && x <= 65 && y >= 280 && y <= 530 ? 1 : 0);
       }, 0);
-    report.paintedRock = region(await inspect());
-    expect(report.paintedRock).toBeGreaterThan(30);
+    const paintedRock = region(await inspect());
+    report.paintedRock = paintedRock;
+    expect(paintedRock).toBeGreaterThan(30);
     await capture('paint');
-    await click('brush:21');
+    await click('brush:' + Brush.pickaxe);
     await page.mouse.move(45, 330);
     await page.mouse.down();
     await page.mouse.move(45, 480, { steps: 16 });
@@ -242,10 +227,10 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     const smashed = await inspect();
     report.rockAfterSmash = region(smashed);
     report.rubble = count(smashed, Matter.obsidian);
-    expect(report.rockAfterSmash).toBeLessThan(report.paintedRock);
+    expect(report.rockAfterSmash).toBeLessThan(paintedRock);
     expect(report.rubble).toBeGreaterThan(0);
     await capture('smash');
-    await click('brush:0');
+    await click('brush:' + Brush.erase);
     await page.mouse.move(45, 285);
     await page.mouse.down();
     await page.mouse.move(45, 525, { steps: 28 });
@@ -254,8 +239,8 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     report.remainingPaintedRock = region(await inspect());
     expect(report.remainingPaintedRock).toBeLessThan(5);
     await click('weather:clear');
-    await click('brush:1');
-    const lp = (await state()).panels.find((p: any) => p.id === 'location');
+    await click('brush:' + Brush.rock);
+    const lp = await panel('location');
     await page.mouse.move(lp.x + lp.w / 2 + 40, lp.y);
     await page.mouse.down();
     await page.mouse.move(lp.x + lp.w / 2 + 95, lp.y, { steps: 12 });
@@ -335,29 +320,7 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   });
   await page.context().grantPermissions(['geolocation']);
   await page.context().setGeolocation({ latitude: 47.6, longitude: -122.3 });
-  const high = showcaseForecast();
-  // Complete multi-day hourly data for the selected-day forecast strip.
-  const initial = high.hourly.time.length;
-  for (let day = 0; day < 7; day++)
-    for (let hour = 0; hour < 24; hour++) {
-      const time = high.daily.time[day] + 'T' + String(hour).padStart(2, '0') + ':00';
-      if (high.hourly.time.includes(time)) continue;
-      for (const key of Object.keys(high.hourly))
-        high.hourly[key].push(
-          key === 'time'
-            ? time
-            : key === 'is_day'
-              ? hour >= 8 && hour < 17
-                ? 1
-                : 0
-              : high.hourly[key][(hour + day) % initial],
-        );
-    }
-  const order = high.hourly.time
-    .map((_, j) => j)
-    .sort((a, b) => String(high.hourly.time[a]).localeCompare(String(high.hourly.time[b])));
-  for (const key of Object.keys(high.hourly))
-    high.hourly[key] = order.map((j) => high.hourly[key][j]);
+  const high = multiDayForecast();
   high.current.wind_speed_10m = 95;
   high.current.wind_gusts_10m = 130;
   high.current.wind_direction_10m = 270;
@@ -366,42 +329,19 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   );
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  const state = () => page.evaluate(() => (window as any).__pixetherUI());
-  const inspect = () => page.evaluate(async () => await (window as any).__pixetherInspect());
-  const click = async (id: string) => {
-    let h = (await state()).hits.find((h: any) => h.id === id);
-    if (id.startsWith('weather:')) {
-      await page.evaluate((mode) => (window as any).__pixetherPreview(mode), id.slice(8));
-      return;
-    }
-    if (!h) throw Error('Missing ' + id);
-    await page.mouse.click(h.rect.x + h.rect.w / 2, h.rect.y + h.rect.h / 2);
-  };
+  const { state, inspect, panel, click, capture, waitForScene } = browserControls(page);
   await page.goto('/');
-  await expect
-    .poll(
-      async () => {
-        const s = await state();
-        if (s?.error) throw Error(s.error);
-        return s?.frames ?? 0;
-      },
-      { timeout: 60000 },
-    )
-    .toBeGreaterThan(20);
+  await waitForScene();
   await expect.poll(async () => (await state()).dioramas, { timeout: 15000 }).toBe(23);
   await page.waitForTimeout(2400);
   await expect.poll(async () => (await state()).place).toBe('Current location');
   const before = await inspect();
-  const fastTraces = before.cells.filter((m: number) => m === 26).length;
+  const fastTraces = before.cells.filter((m: number) => m === Matter.windTrace).length;
   expect(fastTraces).toBeGreaterThan(5);
   expect((await state()).mph).toBe(true);
   await click('wind-unit');
   expect((await state()).mph).toBe(false);
-  await page.screenshot({
-    path: 'test-results/captures/weather-high-wind-kmh.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('high-wind-kmh');
   await click('wind-unit');
   expect((await state()).mph).toBe(true);
   console.log('HIGH WIND', JSON.stringify({ kmh: 95, mph: 59, fastTraces }));
@@ -415,57 +355,39 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
       (m: number, i: number) => before.chambers[i] !== 0 && [16, 18, 19].includes(m),
     ).length,
   ).toBeGreaterThan(300);
-  expect(before.cells.filter((m: number) => m === 21).length).toBeGreaterThan(40);
-  expect(before.cells.filter((m: number) => m === 27 || m === 29).length).toBeGreaterThan(20);
-  await page.screenshot({
-    path: 'test-results/captures/weather-dioramas.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
-  expect((await state()).hits.filter((h: any) => ['showcase', 'sky-menu'].includes(h.id))).toEqual(
-    [],
-  );
-  expect((await state()).panels.some((p: any) => p.id === 'status' || p.id === 'search')).toBe(
-    false,
-  );
-  expect((await state()).hits.filter((h: any) => h.id.startsWith('design:'))).toEqual([]);
+  expect(before.cells.filter((m: number) => m === Matter.lamp).length).toBeGreaterThan(40);
   expect(
-    (await state()).hits.filter((h: any) => h.id.startsWith('brush:')).map((h: any) => h.label),
-  ).toEqual(['ROCK', 'WATER', 'SNOW', 'LAVA', 'PICKAXE', 'BOLT', 'ERASE']);
+    before.cells.filter((m: number) => m === Matter.window || m === Matter.daylightWindow).length,
+  ).toBeGreaterThan(20);
+  await capture('dioramas');
+  expect((await state()).hits.filter((h) => ['showcase', 'sky-menu'].includes(h.id))).toEqual([]);
+  expect((await state()).panels.some((p) => p.id === 'status' || p.id === 'search')).toBe(false);
+  expect((await state()).hits.filter((h) => h.id.startsWith('design:'))).toEqual([]);
+  expect((await state()).hits.filter((h) => h.id.startsWith('brush:')).map((h) => h.label)).toEqual(
+    ['ROCK', 'WATER', 'SNOW', 'LAVA', 'PICKAXE', 'BOLT', 'ERASE'],
+  );
   await page.waitForTimeout(900);
-  await page.screenshot({
-    path: 'test-results/captures/weather-design-1.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('design-1');
   await click('weather:thunderstorm');
   await page.waitForTimeout(700);
   expect((await state()).error).toBe('');
-  await page.screenshot({
-    path: 'test-results/captures/weather-landscape-storm.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('landscape-storm');
   for (const mode of ['clear', 'snowy', 'foggy', 'night']) {
     await click('weather:' + mode);
     await page.waitForTimeout(800);
-    await page.screenshot({
-      path: 'test-results/captures/weather-landscape-' + mode + '.jpg',
-      type: 'jpeg',
-      quality: 92,
-    });
+    await capture('landscape-' + mode);
   }
   await click('weather:clear');
   await page.waitForTimeout(700);
   const sunny = await inspect();
   expect(
-    sunny.cells.filter((m: number, k: number) => m === 22 && !sunny.chambers[k]).length,
+    sunny.cells.filter((m: number, k: number) => m === Matter.sun && !sunny.chambers[k]).length,
   ).toBeGreaterThan(10);
   await click('weather:live');
   await click('weather:rainy');
   await page.waitForTimeout(4500);
   const rain = await inspect();
-  const current = (await state()).panels.find((p: any) => p.id === 'current');
+  const current = await panel('current');
   const inCurrent = (k: number) => {
     const x = rain.view.left + (((k % rain.width) + 0.5) * rain.view.width) / rain.width,
       y = rain.view.top + ((Math.floor(k / rain.width) + 0.5) * rain.view.height) / rain.height;
@@ -488,19 +410,19 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   const humid = (k: number) => k === 16 || (k >= 50 && k <= 59);
   const wind = (k: number) => k === 12 || k === 13 || (k >= 60 && k <= 79);
   const humidityWater = rain.cells.filter(
-    (m: number, k: number) => m === 3 && humid(rain.chambers[k]),
+    (m: number, k: number) => m === Matter.water && humid(rain.chambers[k]),
   ).length;
   const windWater = rain.cells.filter(
-    (m: number, k: number) => m === 3 && wind(rain.chambers[k]),
+    (m: number, k: number) => m === Matter.water && wind(rain.chambers[k]),
   ).length;
   const humidityMist = rain.cells.filter(
-    (m: number, k: number) => m === 24 && humid(rain.chambers[k]),
+    (m: number, k: number) => m === Matter.mist && humid(rain.chambers[k]),
   ).length;
   const windTraces = rain.cells.filter(
-    (m: number, k: number) => m === 26 && wind(rain.chambers[k]),
+    (m: number, k: number) => m === Matter.windTrace && wind(rain.chambers[k]),
   ).length;
   const rainCells = rain.cells.filter(
-    (m: number, k: number) => m === 3 && rain.chambers[k] !== 0,
+    (m: number, k: number) => m === Matter.water && rain.chambers[k] !== 0,
   ).length;
   const cloudSources = rain.chambers.filter((m: number) => m >= 80 && m <= 89).length;
   expect(cloudSources).toBeGreaterThan(20);
@@ -513,13 +435,9 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   expect(humidityMist).toBe(0);
   expect(windTraces).toBeGreaterThan(0);
   expect(rainCells).toBeGreaterThan(10);
-  await page.screenshot({
-    path: 'test-results/captures/weather-natural-rain.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
-  await click('brush:1');
-  const hourly = (await state()).panels.find((p: any) => p.id === 'hourly');
+  await capture('natural-rain');
+  await click('brush:' + Brush.rock);
+  const hourly = await panel('hourly');
   const rockBefore = await inspect();
   await page.mouse.move(hourly.x - hourly.w / 2 - 12, hourly.y);
   await page.mouse.down();
@@ -528,32 +446,31 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   await page.waitForTimeout(250);
   const rockAfter = await inspect();
   expect(
-    rockAfter.cells.filter((m: number, k: number) => m === 1 && rockAfter.chambers[k] === 1).length,
+    rockAfter.cells.filter(
+      (m: number, k: number) => m === Matter.rock && rockAfter.chambers[k] === 1,
+    ).length,
   ).toBeLessThanOrEqual(
-    rockBefore.cells.filter((m: number, k: number) => m === 1 && rockBefore.chambers[k] === 1)
-      .length,
+    rockBefore.cells.filter(
+      (m: number, k: number) => m === Matter.rock && rockBefore.chambers[k] === 1,
+    ).length,
   );
-  await click('brush:1');
+  await click('brush:' + Brush.rock);
   await click('weather:cloudy');
   await page.waitForTimeout(3500);
   const clouds = await inspect();
-  expect(clouds.cells.filter((m: number) => m === 25).length).toBeGreaterThan(10);
-  await page.screenshot({
-    path: 'test-results/captures/weather-clouds.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  expect(clouds.cells.filter((m: number) => m === Matter.cloudVapour).length).toBeGreaterThan(10);
+  await capture('clouds');
   await click('weather:live');
   await page.waitForTimeout(500);
-  await click('brush:21');
-  const card = (await state()).panels.find((p: any) => p.id === 'current');
+  await click('brush:' + Brush.pickaxe);
+  const card = await panel('current');
   const undamaged = await inspect();
   await page.mouse.click(card.x - card.w / 2 + 8, card.y);
   await expect.poll(async () => (await state()).chips).toBe(1);
-  const chipped = (await state()).panels.find((p: any) => p.id === 'current');
+  const chipped = await panel('current');
   expect(chipped.collisionParts).toBeGreaterThan(1);
   expect(chipped.collisionArea).toBeLessThan(card.collisionArea);
-  expect((await state()).panels.some((p: any) => p.id === 'current')).toBe(true);
+  expect((await state()).panels.some((p) => p.id === 'current')).toBe(true);
   await expect
     .poll(async () => {
       const s = await inspect();
@@ -565,7 +482,7 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   await page.mouse.move(card.x - card.w / 2 + 110, card.y + 25, { steps: 8 });
   await page.mouse.up();
   expect((await state()).chips).toBeGreaterThan(2);
-  await click('brush:100');
+  await click('brush:' + Brush.bolt);
   await page.mouse.move(card.x - card.w / 2 + 8, card.y + 30);
   await page.mouse.down();
   await expect.poll(async () => (await state()).chips).toBeGreaterThan(9);
@@ -573,7 +490,7 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
     .poll(
       async () => {
         const s = await inspect();
-        return s.cells.filter((m: number) => m === 30).length;
+        return s.cells.filter((m: number) => m === Matter.lightning).length;
       },
       { timeout: 6000, intervals: [50, 100, 150] },
     )
@@ -582,33 +499,21 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
     .poll(
       async () => {
         const s = await inspect();
-        return s.cells.filter((m: number) => m === 4).length;
+        return s.cells.filter((m: number) => m === Matter.lava).length;
       },
       { timeout: 6000, intervals: [50, 100, 150] },
     )
     .toBeGreaterThan(0);
-  await page.screenshot({
-    path: 'test-results/captures/weather-lightning-impact.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('lightning-impact');
   await page.mouse.up();
-  await page.screenshot({
-    path: 'test-results/captures/weather-pickaxe.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('pickaxe');
   await page.keyboard.press('r');
   await expect.poll(async () => (await state()).dioramas).toBe(23);
   await click('page:1');
   await expect.poll(async () => (await state()).page).toBe(1);
   await expect.poll(async () => (await state()).dioramas).toBe(13);
   await page.waitForTimeout(1000);
-  await page.screenshot({
-    path: 'test-results/captures/weather-hourly-dioramas.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('hourly-dioramas');
   await click('hour:2');
   expect((await state()).selected).toBe(2);
   await click('play');
@@ -624,45 +529,29 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   await expect.poll(async () => (await state()).page).toBe(2);
   await expect.poll(async () => (await state()).dioramas).toBe(13);
   await page.waitForTimeout(1000);
-  await page.screenshot({
-    path: 'test-results/captures/weather-weekly-dioramas.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('weekly-dioramas');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
   await click('page:0');
   await page.waitForTimeout(1200);
-  await page.screenshot({
-    path: 'test-results/captures/weather-mobile-dioramas.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('mobile-dioramas');
   await click('search');
   expect((await state()).searching).toBe(true);
   await page.keyboard.press('Escape');
   await click('page:1');
   await expect.poll(async () => (await state()).page).toBe(1);
   await page.waitForTimeout(400);
-  await page.screenshot({
-    path: 'test-results/captures/weather-mobile-hour-detail.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('mobile-hour-detail');
   await click('page:0');
   await click('page:2');
   await click('day:2');
   expect((await state()).selected).toBe(2);
   await page.waitForTimeout(400);
-  await page.screenshot({
-    path: 'test-results/captures/weather-mobile-day-detail.jpg',
-    type: 'jpeg',
-    quality: 92,
-  });
+  await capture('mobile-day-detail');
   await click('page:0');
   await click('tilt');
   await expect.poll(async () => (await state()).tiltEnabled).toBe(true);
-  const tiltStart = (await state()).panels.find((p: any) => p.id === 'location');
+  const tiltStart = await panel('location');
   await page.evaluate(() => {
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 0, gamma: 0 }));
     window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 0, gamma: 22 }));
@@ -670,7 +559,7 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   await expect
     .poll(
       async () => {
-        const p = (await state()).panels.find((p: any) => p.id === 'location');
+        const p = await panel('location');
         return Math.hypot(p.x - tiltStart.x, p.y - tiltStart.y);
       },
       { timeout: 5000 },

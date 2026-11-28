@@ -84,7 +84,7 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
   });
 
   const screen = targets.create(root, PICTURE, { hdr: SAMPLED });
-  const picture = createDrawing(root, {
+  const picture = createDrawing({
     cells,
     light,
     densities,

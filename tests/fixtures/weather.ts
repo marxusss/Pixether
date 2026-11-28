@@ -22,14 +22,7 @@ export function showcaseForecast(): Forecast {
       wind_gusts_10m: 42,
     },
     hourly: {
-      time: codes.map(
-        (_, j) =>
-          '2026-01-' +
-          (j < 12 ? '01' : '02') +
-          'T' +
-          String((12 + j) % 24).padStart(2, '0') +
-          ':00',
-      ),
+      time: codes.map((_, j) => '2026-01-01T' + String((12 + j) % 24).padStart(2, '0') + ':00'),
       temperature_2m: temp,
       weather_code: codes,
       precipitation_probability: probs,
@@ -64,4 +57,31 @@ export function showcaseForecast(): Forecast {
       precipitation_probability_max: [0, 15, 85, 90, 5, 100, 100],
     },
   };
+}
+
+/** Extend the deterministic sample to cover the detailed seven-day forecast. */
+export function multiDayForecast(): Forecast {
+  const forecast = showcaseForecast();
+  const hourly = forecast.hourly;
+  const initial = hourly.time.length;
+  const keys = Object.keys(hourly).filter(
+    (key): key is Exclude<keyof Forecast['hourly'], 'time'> => key !== 'time',
+  );
+  for (let day = 0; day < 7; day++) {
+    for (let hour = 0; hour < 24; hour++) {
+      const time = forecast.daily.time[day] + 'T' + String(hour).padStart(2, '0') + ':00';
+      if (hourly.time.includes(time)) continue;
+      hourly.time.push(time);
+      for (const key of keys)
+        hourly[key].push(
+          key === 'is_day' ? (hour >= 8 && hour < 17 ? 1 : 0) : hourly[key][(hour + day) % initial],
+        );
+    }
+  }
+  const order = hourly.time
+    .map((_, j) => j)
+    .sort((a, b) => hourly.time[a].localeCompare(hourly.time[b]));
+  hourly.time = order.map((j) => hourly.time[j]);
+  for (const key of keys) hourly[key] = order.map((j) => hourly[key][j]);
+  return forecast;
 }

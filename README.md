@@ -4,7 +4,7 @@ An interactive pixel weather forecast and material sandbox powered by WebGPU. Dr
 
 ## Development
 
-Requires Node.js 22+, npm, Git (for the pinned TypeGPU compiler patch), and a WebGPU-capable browser. Run:
+Requires Node.js 22.12+, npm, Git (for the pinned TypeGPU compiler patch), and a WebGPU-capable browser. Run:
 
 ```sh
 npm ci
@@ -14,7 +14,9 @@ npm run typecheck
 npm test
 ```
 
-Tests use Microsoft Edge with a WebGPU-capable GPU. Production hosting must use HTTPS (localhost also works for development). Weather data and location search are provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is intended for noncommercial use subject to its terms. Forecasts are cached locally for up to 15 minutes before refresh; location permission is optional. Forecast data and rounded coordinate cache keys are stored locally for up to 24 hours; weather requests are sent directly to Open-Meteo. The source uses TypeGPU's recommended operator-aware TypeScript compiler (tsover). The pinned compiler patch runs on install.
+Run `npm run test:unit` or `npm run test:browser` separately. For the compiled bundle smoke test, set `PIXETHER_PRODUCTION=1` before running `npm test`. Live API verification is optional (`PIXETHER_LIVE=1` with the production flag).
+
+Tests use Microsoft Edge with a WebGPU-capable GPU. Production hosting must use HTTPS (localhost also works for development). Weather data and location search are provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is intended for noncommercial use subject to its terms. Forecasts are cached locally for up to 15 minutes before refresh; location permission is optional. Forecast data and rounded coordinate cache keys are cached locally; entries expire after 24 hours and are pruned when the app opens or refreshes. Weather requests (including coordinates) are sent directly to Open-Meteo; see its [terms and privacy policy](https://open-meteo.com/en/terms). The source uses TypeGPU's recommended operator-aware TypeScript compiler (tsover). The pinned compiler patch runs on install.
 
 ## Source structure
 
@@ -23,9 +25,11 @@ Tests use Microsoft Edge with a WebGPU-capable GPU. Production hosting must use 
 - `src/instrument/` — panel state, layout, drawing commands, forecast presentation and collision geometry
 - `src/simulation/` — GPU materials, lighting, rendering and scene integration
 - `src/weather/` — forecast API, conversions and caching
-- `tests/` — browser GPU and weather cache tests
+- `tests/unit/` — deterministic weather logic tests
+- `tests/browser/` — WebGPU integration, refresh and production smoke tests
+- `public/` — static assets and upstream license notice
 - `patches/` — pinned compiler compatibility fix
 
 ## Attribution
 
-The GPU simulation is adapted from Software Mansion's [TypeGPU Kit Falling Sand example](https://github.com/software-mansion/typegpu-kit/tree/e612ba45eef8b6d69b5968f4bf0c7c11901b0095/packages/typegpu-kit-examples/src/falling-sand). The upstream MIT notice is retained in `THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt`. Pixether also uses Matter.js. A project-wide license has not yet been selected.
+The GPU simulation is adapted from Software Mansion's [TypeGPU Kit Falling Sand example](https://github.com/software-mansion/typegpu-kit/tree/e612ba45eef8b6d69b5968f4bf0c7c11901b0095/packages/typegpu-kit-examples/src/falling-sand). The upstream MIT notice is retained in `public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt` (included in production builds). Vite generates `THIRD_PARTY_LICENSES/dependencies.md` for bundled dependencies. Pixether also uses Matter.js. A project-wide license has not yet been selected.

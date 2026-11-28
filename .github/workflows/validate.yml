@@ -27,11 +27,22 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npm run build
+      - name: Build and verify licenses
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path 'dist/THIRD_PARTY_LICENSES/dependencies.md')) { throw 'Missing dependency license notices' }
+          if (!(Test-Path 'dist/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt')) { throw 'Missing upstream notice' }
       - run: npm test
-      - name: Production browser smoke test
+      - name: Production browser smoke tests
         run: |
           $env:PIXETHER_PRODUCTION='1'
+          npm test
+      - name: Live weather API smoke test
+        continue-on-error: true
+        run: |
+          $env:PIXETHER_PRODUCTION='1'
+          $env:PIXETHER_LIVE='1'
           npm test
       - name: Audit production dependencies
         run: npm audit --omit=dev

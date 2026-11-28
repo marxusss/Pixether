@@ -6,8 +6,8 @@ import {
   conditions,
   isForecast,
   description,
-} from '../src/weather/forecast.ts';
-import { showcaseForecast } from './fixtures/weather.ts';
+} from '../../src/weather/forecast.ts';
+import { showcaseForecast } from '../fixtures/weather.ts';
 
 test('maps WMO weather codes to simulation modes', () => {
   for (const [code, mode] of [

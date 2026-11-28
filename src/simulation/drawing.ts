@@ -1,6 +1,6 @@
 import { passes, tone } from '@typegpu/kit';
 import { perlin2d } from '@typegpu/noise';
-import { d, std, tgpu, type TgpuRoot, type TgpuUniform } from 'typegpu';
+import { d, std, tgpu, type TgpuUniform } from 'typegpu';
 import {
   type Cells,
   GRID,
@@ -178,18 +178,15 @@ const grainsAt = (p: d.v2f, seconds: number) => {
  * Draws one cell per pixel with lit solid faces, a far wall, scattered light, tinted water and
  * emissive materials.
  */
-export function createDrawing(
-  root: TgpuRoot,
-  options: {
-    readonly cells: Cells;
-    readonly light: Light;
-    readonly densities: Densities;
-    readonly seconds: TgpuUniform<d.F32>;
-    readonly ink: Ink;
-    readonly atmosphere: TgpuUniform<d.Vec4f>;
-    readonly climate: { readonly $: number[] };
-  },
-) {
+export function createDrawing(options: {
+  readonly cells: Cells;
+  readonly light: Light;
+  readonly densities: Densities;
+  readonly seconds: TgpuUniform<d.F32>;
+  readonly ink: Ink;
+  readonly atmosphere: TgpuUniform<d.Vec4f>;
+  readonly climate: { readonly $: number[] };
+}) {
   const { cells, light, densities, seconds, ink, atmosphere, climate } = options;
   const inkView = ink.view;
 

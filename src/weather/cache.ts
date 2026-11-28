@@ -23,6 +23,7 @@ function loadCache() {
       )
         cache.set(key, entry);
     }
+    localStorage.setItem(CACHE_KEY, JSON.stringify([...cache.entries()]));
   } catch {
     /* Storage can be disabled or cleared; memory cache still works. */
   }
@@ -40,7 +41,7 @@ export async function cachedForecast(p: Place, signal: AbortSignal): Promise<Cac
   cache.delete(key);
   cache.set(key, result);
   const entries = [...cache.entries()]
-    .filter(([, v]) => Date.now() - v.at < RETENTION_MS)
+    .filter(([, v]) => Date.now() >= v.at && Date.now() - v.at < RETENTION_MS)
     .sort((a, b) => b[1].at - a[1].at)
     .slice(0, CACHE_LIMIT);
   cache.clear();
