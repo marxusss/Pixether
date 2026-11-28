@@ -15,4 +15,6 @@ The compiler compatibility patch modifies the MIT-licensed unplugin-typegpu pack
 
 Bundled dependency notices are generated at build time in THIRD_PARTY_LICENSES/dependencies.md. Dependencies retain their respective licenses.
 
-Weather data and location search: Open-Meteo (https://open-meteo.com/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Data is selected, converted and visualized by Pixether. Data license and service terms are separate from the software license: https://open-meteo.com/en/terms
+Weather data: Open-Meteo (https://open-meteo.com/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Location search is provided by Open-Meteo using GeoNames (https://www.geonames.org/), CC BY 4.0. Data is selected, converted and visualized by Pixether. Data license and service terms are separate from the software license: https://open-meteo.com/en/terms
+
+The free Open-Meteo API is for noncommercial use under its service terms. Commercial use requires appropriate service access.

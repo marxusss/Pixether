@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const production = process.env.PIXETHER_PRODUCTION === '1';
+const unitOnly = process.env.PIXETHER_UNIT === '1';
 
 export default defineConfig({
   testMatch: production
@@ -27,10 +28,12 @@ export default defineConfig({
     },
     video: 'off',
   },
-  webServer: {
-    command: production ? 'npm run preview -- --port 4173' : 'npm run dev -- --port 4173',
-    url: 'http://127.0.0.1:4173/',
-    reuseExistingServer: false,
-    timeout: 60000,
-  },
+  webServer: unitOnly
+    ? undefined
+    : {
+        command: production ? 'npm run preview -- --port 4173' : 'npm run dev -- --port 4173',
+        url: 'http://127.0.0.1:4173/',
+        reuseExistingServer: false,
+        timeout: 60000,
+      },
 });
