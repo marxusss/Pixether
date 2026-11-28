@@ -60,7 +60,7 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
   const sim = clock.fixedStep({ step: STEP_SECONDS });
   const cadence = clock.cadence({ hz: FIELD_HZ });
   const seconds = root.createUniform(d.f32);
-  const atmosphere = root.createUniform(d.vec4f,[0.8,1.0,1.2,1]);
+  const atmosphere = root.createUniform(d.vec4f, [0.8, 1.0, 1.2, 1]);
   const { sparks: embers, spark } = createEmbers(root, {
     camera: view,
     step: STEP_SECONDS,
@@ -87,7 +87,15 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
   });
 
   const screen = targets.create(root, PICTURE, { hdr: SAMPLED });
-  const picture = createDrawing(root, { cells, light, densities, seconds, ink: cave.ink, atmosphere, climate:cave.climate });
+  const picture = createDrawing(root, {
+    cells,
+    light,
+    densities,
+    seconds,
+    ink: cave.ink,
+    atmosphere,
+    climate: cave.climate,
+  });
   const scene = passes.create(root, screen, { hdr: passes.color }).pipe(view.inject());
   const cavern = scene.add(picture.drawing);
   const sparks = scene.add(embers.drawing);
@@ -98,7 +106,7 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
   const final = finish.create(root, { ...finalOptions, tone: reinhard, glow, settings: LOOK });
   const diagnostic = finish.create(root, { ...finalOptions, tone: null, settings: PLAIN });
 
-  let lastAtmosphere='';
+  let lastAtmosphere = '';
   let restarting = true;
   let settling = SETTLE_UPDATES;
   const settle = () => {
@@ -136,12 +144,22 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
 
     frame(frame: Frame) {
       weather.advance(frame.dt);
-      const w=weather.conditions();
-      const key=w.day+':'+w.mode+':'+w.cloud+':'+Math.round((w.solar??.5)*20);
-      if(key!==lastAtmosphere){
-        const power=w.day?(w.mode==='clear'?1.8+(w.solar??.5)*1.4:1.3-w.cloud*0.45):0.38;
-        atmosphere.write(w.day?(w.mode==='clear'?[power*1.12,power*1.02,power*.82,1]:[power*.88,power*1.02,power*1.16,1]):[power*.38,power*.58,power*1.4,0]);
-        lastAtmosphere=key;
+      const w = weather.conditions();
+      const key = w.day + ':' + w.mode + ':' + w.cloud + ':' + Math.round((w.solar ?? 0.5) * 20);
+      if (key !== lastAtmosphere) {
+        const power = w.day
+          ? w.mode === 'clear'
+            ? 1.8 + (w.solar ?? 0.5) * 1.4
+            : 1.3 - w.cloud * 0.45
+          : 0.38;
+        atmosphere.write(
+          w.day
+            ? w.mode === 'clear'
+              ? [power * 1.12, power * 1.02, power * 0.82, 1]
+              : [power * 0.88, power * 1.02, power * 1.16, 1]
+            : [power * 0.38, power * 0.58, power * 1.4, 0],
+        );
+        lastAtmosphere = key;
       }
       view.update(frame.dt);
       fit();

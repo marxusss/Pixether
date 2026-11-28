@@ -173,25 +173,87 @@ const TRAITS: Record<keyof typeof Matter, Traits> = {
   }),
   spring: material({ kind: Kind.fixed, density: FIXED, albedo: BASALT }),
   drain: material({ kind: Kind.fixed, density: FIXED, albedo: BASALT }),
-  panel: material({ kind: Kind.fixed, density: FIXED, albedo: [0.25,0.29,0.33] }),
-  inlay: material({ kind: Kind.fixed, density: FIXED, albedo: [0.25,0.29,0.33] }),
-  sky: material({kind:Kind.fixed,density:FIXED,albedo:[0.8,0.85,0.9],glow:[1,1,1],extinction:[2,2,2]}),
-  lettering: material({kind:Kind.fixed,density:FIXED,albedo:[0.82,0.91,0.98]}),
-  accent: material({kind:Kind.fixed,density:FIXED,albedo:[0.34,0.87,0.74]}),
-  boundary: material({kind:Kind.fixed,density:FIXED,albedo:BASALT}),
-  lamp: material({kind:Kind.fixed,density:FIXED,albedo:[0.45,0.55,0.65],glow:[0.55,0.75,1.05]}),
-  sun: material({kind:Kind.fixed,density:FIXED,albedo:[0.95,0.75,0.30],glow:[5.0,3.2,1.1]}),
-  shard: material({kind:Kind.powder,density:4,fall:0.9,albedo:[0.52,0.60,0.68]}),
+  panel: material({ kind: Kind.fixed, density: FIXED, albedo: [0.25, 0.29, 0.33] }),
+  inlay: material({ kind: Kind.fixed, density: FIXED, albedo: [0.25, 0.29, 0.33] }),
+  sky: material({
+    kind: Kind.fixed,
+    density: FIXED,
+    albedo: [0.8, 0.85, 0.9],
+    glow: [1, 1, 1],
+    extinction: [2, 2, 2],
+  }),
+  lettering: material({ kind: Kind.fixed, density: FIXED, albedo: [0.82, 0.91, 0.98] }),
+  accent: material({ kind: Kind.fixed, density: FIXED, albedo: [0.34, 0.87, 0.74] }),
+  boundary: material({ kind: Kind.fixed, density: FIXED, albedo: BASALT }),
+  lamp: material({
+    kind: Kind.fixed,
+    density: FIXED,
+    albedo: [0.45, 0.55, 0.65],
+    glow: [0.55, 0.75, 1.05],
+  }),
+  sun: material({
+    kind: Kind.fixed,
+    density: FIXED,
+    albedo: [0.95, 0.75, 0.3],
+    glow: [5.0, 3.2, 1.1],
+  }),
+  shard: material({ kind: Kind.powder, density: 4, fall: 0.9, albedo: [0.52, 0.6, 0.68] }),
   // Non-condensing atmospheric gases. The original steam is unchanged for lava/water reactions.
-  mist: material({kind:Kind.gas,density:0.82,fall:0.06,flow:0.38,decay:0.75,albedo:[0.69,0.75,0.82],extinction:[0.025,0.025,0.025]}),
-  cloudVapour: material({kind:Kind.gas,density:0.91,fall:0.025,flow:0.18,decay:0.8,albedo:[0.79,0.81,0.86],extinction:[0.04,0.04,0.04]}),
-  windTrace: material({kind:Kind.gas,density:0.91,fall:0.015,flow:0.64,decay:0.65,albedo:[0.69,0.76,0.83],extinction:[0.02,0.02,0.02]}),
-  window: material({kind:Kind.fixed,density:FIXED,albedo:[0.60,0.42,0.20],glow:[1.45,0.86,0.30]}),
-  gauge: material({kind:Kind.fixed,density:FIXED,albedo:[0.28,0.42,0.48]}),
-  daylightWindow: material({kind:Kind.fixed,density:FIXED,albedo:[0.50,0.43,0.32],glow:[0.55,0.34,0.13]}),
-  lightning: material({kind:Kind.gas,density:1,decay:0.65,glow:[3.8,5.3,9],extinction:[0.03,0.03,0.03]}),
-  dew: material({kind:Kind.fixed,density:FIXED,albedo:[0.22,0.63,0.73]}),
-  weatherSnow: material({kind:Kind.powder,density:2,fall:0.24,decay:0.45,albedo:[0.88,0.96,1.0]}),
+  mist: material({
+    kind: Kind.gas,
+    density: 0.82,
+    fall: 0.06,
+    flow: 0.38,
+    decay: 0.75,
+    albedo: [0.69, 0.75, 0.82],
+    extinction: [0.025, 0.025, 0.025],
+  }),
+  cloudVapour: material({
+    kind: Kind.gas,
+    density: 0.91,
+    fall: 0.025,
+    flow: 0.18,
+    decay: 0.8,
+    albedo: [0.79, 0.81, 0.86],
+    extinction: [0.04, 0.04, 0.04],
+  }),
+  windTrace: material({
+    kind: Kind.gas,
+    density: 0.91,
+    fall: 0.015,
+    flow: 0.64,
+    decay: 0.65,
+    albedo: [0.69, 0.76, 0.83],
+    extinction: [0.02, 0.02, 0.02],
+  }),
+  window: material({
+    kind: Kind.fixed,
+    density: FIXED,
+    albedo: [0.6, 0.42, 0.2],
+    glow: [1.45, 0.86, 0.3],
+  }),
+  gauge: material({ kind: Kind.fixed, density: FIXED, albedo: [0.28, 0.42, 0.48] }),
+  daylightWindow: material({
+    kind: Kind.fixed,
+    density: FIXED,
+    albedo: [0.5, 0.43, 0.32],
+    glow: [0.55, 0.34, 0.13],
+  }),
+  lightning: material({
+    kind: Kind.gas,
+    density: 1,
+    decay: 0.65,
+    glow: [3.8, 5.3, 9],
+    extinction: [0.03, 0.03, 0.03],
+  }),
+  dew: material({ kind: Kind.fixed, density: FIXED, albedo: [0.22, 0.63, 0.73] }),
+  weatherSnow: material({
+    kind: Kind.powder,
+    density: 2,
+    fall: 0.24,
+    decay: 0.45,
+    albedo: [0.88, 0.96, 1.0],
+  }),
 };
 
 /** Material traits indexed by `Matter` id, as `TRAITS` lists them in its order. */
@@ -231,19 +293,34 @@ export const cellOf = (matter: number, life: number) => {
 };
 
 /** Creates a rock cell with `shade` from 0 to 255. */
-export const panelOf = (tone:number) => {
+export const panelOf = (tone: number) => {
   'use gpu';
-  return pack(Matter.panel, (tone & 255) * 50, (d.u32(tone) >>> 8) & 255, (d.u32(tone) >>> 16) & 255);
+  return pack(
+    Matter.panel,
+    (tone & 255) * 50,
+    (d.u32(tone) >>> 8) & 255,
+    (d.u32(tone) >>> 16) & 255,
+  );
 };
 
-export const inlayOf = (tone:number) => {
+export const inlayOf = (tone: number) => {
   'use gpu';
-  return pack(Matter.inlay, (tone & 255) * 50, (d.u32(tone) >>> 8) & 255, (d.u32(tone) >>> 16) & 255);
+  return pack(
+    Matter.inlay,
+    (tone & 255) * 50,
+    (d.u32(tone) >>> 8) & 255,
+    (d.u32(tone) >>> 16) & 255,
+  );
 };
 
-export const letteringOf = (tone:number, accent:boolean) => {
+export const letteringOf = (tone: number, accent: boolean) => {
   'use gpu';
-  return pack(std.select(d.u32(Matter.lettering),d.u32(Matter.accent),accent),(tone & 255)*50,(d.u32(tone) >>> 8)&255,(d.u32(tone) >>> 16)&255);
+  return pack(
+    std.select(d.u32(Matter.lettering), d.u32(Matter.accent), accent),
+    (tone & 255) * 50,
+    (d.u32(tone) >>> 8) & 255,
+    (d.u32(tone) >>> 16) & 255,
+  );
 };
 
 export const rockOf = (shade: number) => {

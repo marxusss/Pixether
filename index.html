@@ -1,1 +1,31 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixether — Pixel Weather</title><meta name="description" content="An interactive pixel weather forecast powered by WebGPU."></head><body><canvas id="world"></canvas><input id="search" type="search" placeholder="Search location" autocomplete="off" hidden><output id="error" role="alert" hidden></output><aside id="attribution">Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · <span id="forecast-status" role="status">Loading forecast</span></aside><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pixether — Pixel Weather</title>
+    <meta name="description" content="An interactive pixel weather forecast powered by WebGPU." />
+  </head>
+  <body>
+    <canvas id="world"></canvas
+    ><input
+      id="search"
+      type="search"
+      placeholder="Search location"
+      autocomplete="off"
+      hidden
+    /><output id="error" role="alert" hidden></output>
+    <aside id="attribution">
+      Weather data:
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> ·
+      <a
+        href="https://creativecommons.org/licenses/by/4.0/"
+        target="_blank"
+        rel="noopener noreferrer"
+        >CC BY 4.0</a
+      >
+      · <span id="forecast-status" role="status">Loading forecast</span>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

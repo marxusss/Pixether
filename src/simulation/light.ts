@@ -226,7 +226,13 @@ export function createLight(
       const relief = cells.reliefAt(at);
       if (relief.z === 1 && std.dot(traits.glow, traits.glow) === 0) {
         emission += traits.albedo * faceAt(at, relief.xy, d.f32(1)) * thick;
-      } else if (matter === Matter.steam || matter === Matter.smoke || matter === Matter.mist || matter === Matter.cloudVapour || matter === Matter.windTrace) {
+      } else if (
+        matter === Matter.steam ||
+        matter === Matter.smoke ||
+        matter === Matter.mist ||
+        matter === Matter.cloudVapour ||
+        matter === Matter.windTrace
+      ) {
         emission += traits.albedo * radianceAt(p) * thick;
       }
     }

@@ -315,14 +315,16 @@ export function createRules(
     let towardsRight = randf.sample() < 0.5;
     // Weather wind tracers use the existing sideways gas exchange, with a
     // directional preference. Other gases retain the upstream unbiased drift.
-    if (matterOf(left) === Matter.windTrace && matterOf(right) === Matter.empty) towardsRight = randf.sample() < std.select(0.18,0.82,rightward(left));
-    if (matterOf(right) === Matter.windTrace && matterOf(left) === Matter.empty) towardsRight = randf.sample() < std.select(0.18,0.82,rightward(right));
+    if (matterOf(left) === Matter.windTrace && matterOf(right) === Matter.empty)
+      towardsRight = randf.sample() < std.select(0.18, 0.82, rightward(left));
+    if (matterOf(right) === Matter.windTrace && matterOf(left) === Matter.empty)
+      towardsRight = randf.sample() < std.select(0.18, 0.82, rightward(right));
     const mover = std.select(right, left, towardsRight);
     const target = std.select(left, right, towardsRight);
     const above = std.select(aboveRight, aboveLeft, towardsRight);
     if (!isVapour(mover) || matterOf(target) !== Matter.empty) return d.vec2u(left, right);
     let chance = cells.traitsOf(mover).flow;
-    if(matterOf(mover)===Matter.windTrace)chance=0.78;
+    if (matterOf(mover) === Matter.windTrace) chance = 0.78;
     else if (!capped(mover, above)) chance *= LOOSE_DRIFT;
     if (randf.sample() < chance) return d.vec2u(right, left);
     return d.vec2u(left, right);

@@ -140,7 +140,7 @@ const grainOf = (matter: number, shade: number, at: d.v2i) => {
     const seam = d.f32((at.x * 3 + at.y * 5) % 7 === 0) * 0.25;
     return 0.75 + shade * 0.35 - seam;
   }
-    if (matter === Matter.sand) return 0.55 + shade * 0.8;
+  if (matter === Matter.sand) return 0.55 + shade * 0.8;
   return 0.8 + shade * 0.4;
 };
 
@@ -194,17 +194,17 @@ export function createDrawing(
     readonly seconds: TgpuUniform<d.F32>;
     readonly ink: Ink;
     readonly atmosphere: TgpuUniform<d.Vec4f>;
-    readonly climate: {readonly $:number[]};
+    readonly climate: { readonly $: number[] };
   },
 ) {
   const { cells, light, densities, seconds, ink, atmosphere, climate } = options;
   const inkView = ink.view;
   const view = root.createUniform(d.u32);
 
-  const climateAt = (at:d.v2i) => {
+  const climateAt = (at: d.v2i) => {
     'use gpu';
-    const p=std.clamp(at,d.vec2i(0),d.vec2i(WIDTH-1,HEIGHT-1));
-    return climate.$[d.u32(p.y)*WIDTH+d.u32(p.x)];
+    const p = std.clamp(at, d.vec2i(0), d.vec2i(WIDTH - 1, HEIGHT - 1));
+    return climate.$[d.u32(p.y) * WIDTH + d.u32(p.x)];
   };
 
   const isAir = (at: d.v2i) => {
@@ -230,7 +230,13 @@ export function createDrawing(
     if (streams.y > RIBBON_LEAST.y) return d.u32(Matter.lava);
     // Don't bridge empty rain cells into artificial vertical lines. Continuous
     // water still uses the original ribbon shader where it is truly contiguous.
-    if (streams.x > RIBBON_LEAST.x && cells.matterAt(at) === Matter.water && cells.matterAt(at - d.vec2i(0,1)) === Matter.water && cells.matterAt(at + d.vec2i(0,1)) === Matter.water) return d.u32(Matter.water);
+    if (
+      streams.x > RIBBON_LEAST.x &&
+      cells.matterAt(at) === Matter.water &&
+      cells.matterAt(at - d.vec2i(0, 1)) === Matter.water &&
+      cells.matterAt(at + d.vec2i(0, 1)) === Matter.water
+    )
+      return d.u32(Matter.water);
     if (streams.z > RIBBON_LEAST.z) return d.u32(Matter.sand);
     return d.u32(Matter.empty);
   };
@@ -314,49 +320,67 @@ export function createDrawing(
     let face = faceLight(at);
     // The panel is a fixed material in the same cell grid. Its original relief and
     // radiance field shade the exposed face; the readable interior has a matte base.
-    if(matter===Matter.weatherSnow)return d.vec3f(0.79,0.88,1.0)+std.min(face*0.12,d.vec3f(0.13));
-    if (matter === Matter.sand) return d.vec3f(0.48,0.64,0.78) * (0.7 + shade*0.35) + std.min(face*0.18,d.vec3f(0.25));
-    const zone=climateAt(at)&255;
-    if(matter===Matter.rock&&zone>=1&&zone<=7){
-      if(shade<0.48)return d.vec3f(0.018,0.073,0.036)+std.min(face*0.08,d.vec3f(0.06));
-      const facade=std.mix(d.vec3f(0.020,0.029,0.043),d.vec3f(0.069,0.089,0.11),std.smoothstep(0.59,0.88,shade));
-      return facade+std.min(face*0.08,d.vec3f(0.075));
+    if (matter === Matter.weatherSnow)
+      return d.vec3f(0.79, 0.88, 1.0) + std.min(face * 0.12, d.vec3f(0.13));
+    if (matter === Matter.sand)
+      return d.vec3f(0.48, 0.64, 0.78) * (0.7 + shade * 0.35) + std.min(face * 0.18, d.vec3f(0.25));
+    const zone = climateAt(at) & 255;
+    if (matter === Matter.rock && zone >= 1 && zone <= 7) {
+      if (shade < 0.48) return d.vec3f(0.018, 0.073, 0.036) + std.min(face * 0.08, d.vec3f(0.06));
+      const facade = std.mix(
+        d.vec3f(0.02, 0.029, 0.043),
+        d.vec3f(0.069, 0.089, 0.11),
+        std.smoothstep(0.59, 0.88, shade),
+      );
+      return facade + std.min(face * 0.08, d.vec3f(0.075));
     }
-    if (matter === Matter.window) return d.vec3f(1.5,0.83,0.28);
-    if (matter === Matter.daylightWindow) return d.vec3f(0.30,0.39,0.43)+std.min(face*0.12,d.vec3f(0.12));
-    if (matter === Matter.gauge) return d.vec3f(0.17,0.32,0.37) + std.min(face*0.15,d.vec3f(0.15));
-    if (matter === Matter.lamp) return d.vec3f(0.27,0.38,0.49) + std.min(face*0.12,d.vec3f(0.2));
-    if (matter === Matter.sun) return d.vec3f(4.2,2.65,0.85);
-    if (matter === Matter.dew){
-      if(zone===10){
+    if (matter === Matter.window) return d.vec3f(1.5, 0.83, 0.28);
+    if (matter === Matter.daylightWindow)
+      return d.vec3f(0.3, 0.39, 0.43) + std.min(face * 0.12, d.vec3f(0.12));
+    if (matter === Matter.gauge)
+      return d.vec3f(0.17, 0.32, 0.37) + std.min(face * 0.15, d.vec3f(0.15));
+    if (matter === Matter.lamp)
+      return d.vec3f(0.27, 0.38, 0.49) + std.min(face * 0.12, d.vec3f(0.2));
+    if (matter === Matter.sun) return d.vec3f(4.2, 2.65, 0.85);
+    if (matter === Matter.dew) {
+      if (zone === 10) {
         // A pixelated water sample, not a solid progress bar. The calibrated
         // horizontal fill remains fixed at the measured relative humidity.
-        const packed=climateAt(at);
-        const uv=d.vec2f(d.f32((packed>>>16)&255),d.f32((packed>>>8)&255));
-        const ripples=perlin2d.sample(uv*d.vec2f(0.17,0.30)+d.vec2f(seconds.$*0.12,0));
-        const speck=perlin2d.sample(uv*0.63);
-        return std.mix(d.vec3f(0.035,0.23,0.32),d.vec3f(0.22,0.68,0.75),std.saturate(0.50+ripples*0.7+speck*0.22))+std.min(face*0.07,d.vec3f(0.09));
+        const packed = climateAt(at);
+        const uv = d.vec2f(d.f32((packed >>> 16) & 255), d.f32((packed >>> 8) & 255));
+        const ripples = perlin2d.sample(uv * d.vec2f(0.17, 0.3) + d.vec2f(seconds.$ * 0.12, 0));
+        const speck = perlin2d.sample(uv * 0.63);
+        return (
+          std.mix(
+            d.vec3f(0.035, 0.23, 0.32),
+            d.vec3f(0.22, 0.68, 0.75),
+            std.saturate(0.5 + ripples * 0.7 + speck * 0.22),
+          ) + std.min(face * 0.07, d.vec3f(0.09))
+        );
       }
-      return d.vec3f(0.24,0.74,0.66)+std.min(face*0.14,d.vec3f(0.18));
+      return d.vec3f(0.24, 0.74, 0.66) + std.min(face * 0.14, d.vec3f(0.18));
     }
-    if (matter === Matter.shard) return d.vec3f(0.24,0.30,0.36) + std.min(face*0.15,d.vec3f(0.2));
-    if (matter === Matter.lettering) return d.vec3f(1.05,1.10,1.15) + std.min(face*0.04,d.vec3f(0.08));
-    if (matter === Matter.accent) return d.vec3f(0.65,0.95,1.00) + std.min(face*0.04,d.vec3f(0.08));
+    if (matter === Matter.shard)
+      return d.vec3f(0.24, 0.3, 0.36) + std.min(face * 0.15, d.vec3f(0.2));
+    if (matter === Matter.lettering)
+      return d.vec3f(1.05, 1.1, 1.15) + std.min(face * 0.04, d.vec3f(0.08));
+    if (matter === Matter.accent)
+      return d.vec3f(0.65, 0.95, 1.0) + std.min(face * 0.04, d.vec3f(0.08));
     if (matter === Matter.panel || matter === Matter.inlay) {
       const relief = cells.reliefAt(at);
       const rim = std.saturate(2 - relief.z);
       // Satin alloy: fine directional finish, no stone cracks or self-emission.
-      const local = d.vec2f(d.f32((cell >>> 16) & 255),d.f32((cell >>> 24) & 255));
-      const grain = perlin2d.sample(local * d.vec2f(0.08,0.9)) * 0.006;
+      const local = d.vec2f(d.f32((cell >>> 16) & 255), d.f32((cell >>> 24) & 255));
+      const grain = perlin2d.sample(local * d.vec2f(0.08, 0.9)) * 0.006;
       const broad = perlin2d.sample(local * 0.013) * 0.008;
-      let pigment = d.vec3f(0.052,0.064,0.078);
-      if (shade > 0.28) pigment = d.vec3f(0.059,0.078,0.09);
-      if (shade > 0.48) pigment = d.vec3f(0.077,0.081,0.087);
-      if (shade > 0.68) pigment = d.vec3f(0.068,0.072,0.083);
+      let pigment = d.vec3f(0.052, 0.064, 0.078);
+      if (shade > 0.28) pigment = d.vec3f(0.059, 0.078, 0.09);
+      if (shade > 0.48) pigment = d.vec3f(0.077, 0.081, 0.087);
+      if (shade > 0.68) pigment = d.vec3f(0.068, 0.072, 0.083);
       const reflected = std.min(face * 0.15, d.vec3f(0.13));
       const bevel = rim * (0.018 + 0.095 * std.saturate(-relief.y));
       const edgeShade = rim * std.saturate(relief.y) * 0.022;
-      const seam = std.saturate(1-std.abs(relief.z-2)) * 0.018;
+      const seam = std.saturate(1 - std.abs(relief.z - 2)) * 0.018;
       return pigment + grain + broad + reflected + bevel - edgeShade - seam;
     }
     let ambient = d.vec3f(ROCK_AMBIENT);
@@ -379,115 +403,173 @@ export function createDrawing(
 
   // Distant scenery is evaluated behind the physical cell. It never writes to
   // the simulation grid, so water, snow, objects and HRC lighting are unchanged.
-  const backdrop = (at:d.v2i,pixel:d.v2f) => {
+  const backdrop = (at: d.v2i, pixel: d.v2f) => {
     'use gpu';
-    const center=d.vec2f(at)+0.5;
-    const air=light.lightAt(at);
-    const cloudBands=perlin2d.sample(center*d.vec2f(0.009,0.025)+d.vec2f(seconds.$*0.012,0))*0.5+0.5;
-    const skyDepth=0.25+0.8*(1-center.y/GRID.y)+cloudBands*0.26;
-    let back=BACK*wallAt(center)*(AMBIENT+air)+air*HAZE+atmosphere.$.rgb*d.vec3f(0.035,0.056,0.083)*skyDepth;
-    const zone=climateAt(at);
-    const weather=zone&255;
-    const nocturnal=(zone&(1<<26))!==0;
-    const solar=d.f32((zone>>>28)&15)/15;
-    let height=d.f32((zone>>>8)&255)/255;
-    let across=d.f32((zone>>>16)&255)/255;
-    if(weather===0){height=center.y/GRID.y;across=center.x/GRID.x;}
-    if(weather===1)back=d.vec3f(0.065,0.32,0.74)*(1-height*0.45)+d.vec3f(0.34,0.22,0.06)*height+air*0.03;
-    if(weather===2)back=d.vec3f(0.014,0.027,0.048)*(1-height*0.18)+air*0.012;
-    if(weather===3)back=d.vec3f(0.12,0.18,0.24)*(1-height*0.35)+air*0.02;
-    if(weather===4)back=d.vec3f(0.018,0.072,0.13)*(1-height*0.3)+air*0.025;
-    if(weather===5)back=d.vec3f(0.22,0.36,0.52)*(1-height*0.3)+air*0.025;
-    if(weather===6)back=std.mix(d.vec3f(0.063,0.098,0.13),d.vec3f(0.16,0.22,0.23),std.smoothstep(0.48,1.0,height))+air*0.02;
-    if(weather===7)back=d.vec3f(0.026,0.058,0.084)*(1-height*0.22)+air*0.05;
-    if(weather===8||weather===9||weather===10)back=d.vec3f(0.045,0.071,0.079)*(1-height*0.22)+std.min(air*0.025,d.vec3f(0.035));
-    if(weather===0){
+    const center = d.vec2f(at) + 0.5;
+    const air = light.lightAt(at);
+    const cloudBands =
+      perlin2d.sample(center * d.vec2f(0.009, 0.025) + d.vec2f(seconds.$ * 0.012, 0)) * 0.5 + 0.5;
+    const skyDepth = 0.25 + 0.8 * (1 - center.y / GRID.y) + cloudBands * 0.26;
+    let back =
+      BACK * wallAt(center) * (AMBIENT + air) +
+      air * HAZE +
+      atmosphere.$.rgb * d.vec3f(0.035, 0.056, 0.083) * skyDepth;
+    const zone = climateAt(at);
+    const weather = zone & 255;
+    const nocturnal = (zone & (1 << 26)) !== 0;
+    const solar = d.f32((zone >>> 28) & 15) / 15;
+    let height = d.f32((zone >>> 8) & 255) / 255;
+    let across = d.f32((zone >>> 16) & 255) / 255;
+    if (weather === 0) {
+      height = center.y / GRID.y;
+      across = center.x / GRID.x;
+    }
+    if (weather === 1)
+      back =
+        d.vec3f(0.065, 0.32, 0.74) * (1 - height * 0.45) +
+        d.vec3f(0.34, 0.22, 0.06) * height +
+        air * 0.03;
+    if (weather === 2) back = d.vec3f(0.014, 0.027, 0.048) * (1 - height * 0.18) + air * 0.012;
+    if (weather === 3) back = d.vec3f(0.12, 0.18, 0.24) * (1 - height * 0.35) + air * 0.02;
+    if (weather === 4) back = d.vec3f(0.018, 0.072, 0.13) * (1 - height * 0.3) + air * 0.025;
+    if (weather === 5) back = d.vec3f(0.22, 0.36, 0.52) * (1 - height * 0.3) + air * 0.025;
+    if (weather === 6)
+      back =
+        std.mix(
+          d.vec3f(0.063, 0.098, 0.13),
+          d.vec3f(0.16, 0.22, 0.23),
+          std.smoothstep(0.48, 1.0, height),
+        ) +
+        air * 0.02;
+    if (weather === 7) back = d.vec3f(0.026, 0.058, 0.084) * (1 - height * 0.22) + air * 0.05;
+    if (weather === 8 || weather === 9 || weather === 10)
+      back =
+        d.vec3f(0.045, 0.071, 0.079) * (1 - height * 0.22) + std.min(air * 0.025, d.vec3f(0.035));
+    if (weather === 0) {
       // Exterior at half-cell pixel spacing, independent of the physical grid.
       // Several terrain layers, shaded ridges and a high, soft cloud deck.
-      const p=std.floor(pixel*2)*0.5;
-      const x=p.x/GRID.x;
-      const y=p.y/GRID.y;
-      const grain=perlin2d.sample(p*0.43);
-      const large=perlin2d.sample(d.vec2f(x*3.6,3.1));
-      const detail=perlin2d.sample(d.vec2f(x*17.5,7.3));
-      const distant=0.55+large*0.19+detail*0.028;
-      const mid=0.71+perlin2d.sample(d.vec2f(x*5.8,11.5))*0.16+detail*0.036;
-      const near=0.86+perlin2d.sample(d.vec2f(x*9.2,6.7))*0.09+detail*0.016;
-      const daylight=atmosphere.$.w;
-      const sunshine=std.smoothstep(0.95,2.0,atmosphere.$.r);
-      const skyDay=std.mix(d.vec3f(0.030,0.085,0.135),d.vec3f(0.045,0.29,0.61),sunshine);
-      const horizonDay=std.mix(d.vec3f(0.15,0.22,0.26),d.vec3f(0.41,0.64,0.72),sunshine);
-      const highSky=std.mix(d.vec3f(0.004,0.012,0.030),skyDay,daylight);
-      const horizon=std.mix(d.vec3f(0.028,0.045,0.075),horizonDay,daylight);
-      back=std.mix(highSky,horizon,std.smoothstep(0.06,0.72,y));
-      const clouds=perlin2d.sample(d.vec2f(x*5.0+seconds.$*0.003,y*15.0))+perlin2d.sample(d.vec2f(x*13.0,y*37.0))*0.30;
-      const cloudCover=std.smoothstep(0.03,0.37,clouds)*std.smoothstep(0.03,0.17,y)*(1-std.smoothstep(0.34,0.59,y));
-      back=std.mix(back,std.mix(d.vec3f(0.055,0.084,0.12),d.vec3f(0.34,0.41,0.44),daylight),cloudCover*(0.42-0.30*sunshine));
-      const surface=perlin2d.sample(d.vec2f(x*48.0,y*29.0));
-      const shade=0.88+detail*0.22+surface*0.10;
-      if(y>distant)back=std.mix(d.vec3f(0.025,0.049,0.085),d.vec3f(0.16,0.27,0.30)*shade,daylight);
-      if(y>mid)back=std.mix(d.vec3f(0.012,0.032,0.052),d.vec3f(0.065,0.20,0.19)*shade,daylight);
-      if(y>near)back=std.mix(d.vec3f(0.005,0.018,0.028),d.vec3f(0.025,0.11,0.081)*(0.88+surface*0.19),daylight);
-      const stars=perlin2d.sample(p*1.31);
-      if(daylight<0.5&&y<distant&&stars>0.76)back+=d.vec3f(0.27,0.36,0.48);
-      back+=d.vec3f(grain*0.008)+air*0.025;
-    }else if(weather!==8&&weather!==9&&weather!==10){
+      const p = std.floor(pixel * 2) * 0.5;
+      const x = p.x / GRID.x;
+      const y = p.y / GRID.y;
+      const grain = perlin2d.sample(p * 0.43);
+      const large = perlin2d.sample(d.vec2f(x * 3.6, 3.1));
+      const detail = perlin2d.sample(d.vec2f(x * 17.5, 7.3));
+      const distant = 0.55 + large * 0.19 + detail * 0.028;
+      const mid = 0.71 + perlin2d.sample(d.vec2f(x * 5.8, 11.5)) * 0.16 + detail * 0.036;
+      const near = 0.86 + perlin2d.sample(d.vec2f(x * 9.2, 6.7)) * 0.09 + detail * 0.016;
+      const daylight = atmosphere.$.w;
+      const sunshine = std.smoothstep(0.95, 2.0, atmosphere.$.r);
+      const skyDay = std.mix(d.vec3f(0.03, 0.085, 0.135), d.vec3f(0.045, 0.29, 0.61), sunshine);
+      const horizonDay = std.mix(d.vec3f(0.15, 0.22, 0.26), d.vec3f(0.41, 0.64, 0.72), sunshine);
+      const highSky = std.mix(d.vec3f(0.004, 0.012, 0.03), skyDay, daylight);
+      const horizon = std.mix(d.vec3f(0.028, 0.045, 0.075), horizonDay, daylight);
+      back = std.mix(highSky, horizon, std.smoothstep(0.06, 0.72, y));
+      const clouds =
+        perlin2d.sample(d.vec2f(x * 5.0 + seconds.$ * 0.003, y * 15.0)) +
+        perlin2d.sample(d.vec2f(x * 13.0, y * 37.0)) * 0.3;
+      const cloudCover =
+        std.smoothstep(0.03, 0.37, clouds) *
+        std.smoothstep(0.03, 0.17, y) *
+        (1 - std.smoothstep(0.34, 0.59, y));
+      back = std.mix(
+        back,
+        std.mix(d.vec3f(0.055, 0.084, 0.12), d.vec3f(0.34, 0.41, 0.44), daylight),
+        cloudCover * (0.42 - 0.3 * sunshine),
+      );
+      const surface = perlin2d.sample(d.vec2f(x * 48.0, y * 29.0));
+      const shade = 0.88 + detail * 0.22 + surface * 0.1;
+      if (y > distant)
+        back = std.mix(d.vec3f(0.025, 0.049, 0.085), d.vec3f(0.16, 0.27, 0.3) * shade, daylight);
+      if (y > mid)
+        back = std.mix(d.vec3f(0.012, 0.032, 0.052), d.vec3f(0.065, 0.2, 0.19) * shade, daylight);
+      if (y > near)
+        back = std.mix(
+          d.vec3f(0.005, 0.018, 0.028),
+          d.vec3f(0.025, 0.11, 0.081) * (0.88 + surface * 0.19),
+          daylight,
+        );
+      const stars = perlin2d.sample(p * 1.31);
+      if (daylight < 0.5 && y < distant && stars > 0.76) back += d.vec3f(0.27, 0.36, 0.48);
+      back += d.vec3f(grain * 0.008) + air * 0.025;
+    } else if (weather !== 8 && weather !== 9 && weather !== 10) {
       // Landscape: a gradient sky, two mountain layers, and a distant shoreline.
       // The local coordinates keep the landscape attached to moving tablets.
-      let sky=d.vec3f(back);
-      if(weather===1)sky=std.mix(d.vec3f(0.055,0.35,0.83),d.vec3f(0.34,0.64,0.83),height);
-      else if(weather===5)sky=std.mix(d.vec3f(0.09,0.23,0.42),d.vec3f(0.43,0.59,0.66),height);
+      let sky = d.vec3f(back);
+      if (weather === 1)
+        sky = std.mix(d.vec3f(0.055, 0.35, 0.83), d.vec3f(0.34, 0.64, 0.83), height);
+      else if (weather === 5)
+        sky = std.mix(d.vec3f(0.09, 0.23, 0.42), d.vec3f(0.43, 0.59, 0.66), height);
       // Different irregular ridgelines per landscape; use atmospheric
       // perspective and shaded faces rather than repeated triangular peaks.
-      const variant=d.f32((zone>>>24)&3);
-      const x=across*5.0+variant*7.1;
-      const detail=perlin2d.sample(d.vec2f(x*2.9,8.7));
-      const profile=perlin2d.sample(d.vec2f(x,3.1));
-      const shoulder=perlin2d.sample(d.vec2f(x*0.63,12.2));
-      const ridge=0.65+profile*0.34+detail*0.095+shoulder*0.14;
-      const near=0.82+perlin2d.sample(d.vec2f(x*1.2,6.5))*0.20+detail*0.045;
-      const texture=perlin2d.sample(d.vec2f(across*42.0+variant*13.0,height*36.0));
-      let farColor=d.vec3f(0.14,0.23,0.25);
-      let nearColor=d.vec3f(0.045,0.15,0.115);
-      if(weather===1){farColor=d.vec3f(0.16,0.36,0.30);nearColor=d.vec3f(0.075,0.27,0.13);}
-      if(weather===2){farColor=d.vec3f(0.019,0.040,0.072);nearColor=d.vec3f(0.008,0.024,0.033);}
-      if(weather===4||weather===7){farColor=d.vec3f(0.095,0.19,0.21);nearColor=d.vec3f(0.035,0.12,0.105);}
-      if(weather===5){farColor=d.vec3f(0.48,0.61,0.67);nearColor=d.vec3f(0.20,0.34,0.39);}
-      if(weather===6){farColor=d.vec3f(0.13,0.22,0.22);nearColor=d.vec3f(0.075,0.15,0.14);}
-      const faceShade=0.90+detail*0.22+texture*0.12;
-      const cap=1-std.smoothstep(ridge+0.012,ridge+0.07,height+texture*0.012);
-      if(variant===1&&weather!==2&&weather!==6)farColor=std.mix(farColor,d.vec3f(0.48,0.56,0.57),cap*0.62);
-      const farMask=std.smoothstep(ridge-0.006,ridge+0.006,height);
-      const nearMask=std.smoothstep(near-0.006,near+0.006,height);
-      back=std.mix(sky,farColor*faceShade,farMask);
-      back=std.mix(back,nearColor*(0.93+texture*0.14),nearMask);
-      if(weather===6){
-        const bank=std.smoothstep(0.52,0.91,height+0.05*std.sin(across*16.0));
-        const streak=perlin2d.sample(d.vec2f(across*3.5,height*22.0+seconds.$*0.025));
-        back=std.mix(back,d.vec3f(0.42,0.49,0.51),bank*(0.54+streak*0.22));
+      const variant = d.f32((zone >>> 24) & 3);
+      const x = across * 5.0 + variant * 7.1;
+      const detail = perlin2d.sample(d.vec2f(x * 2.9, 8.7));
+      const profile = perlin2d.sample(d.vec2f(x, 3.1));
+      const shoulder = perlin2d.sample(d.vec2f(x * 0.63, 12.2));
+      const ridge = 0.65 + profile * 0.34 + detail * 0.095 + shoulder * 0.14;
+      const near = 0.82 + perlin2d.sample(d.vec2f(x * 1.2, 6.5)) * 0.2 + detail * 0.045;
+      const texture = perlin2d.sample(d.vec2f(across * 42.0 + variant * 13.0, height * 36.0));
+      let farColor = d.vec3f(0.14, 0.23, 0.25);
+      let nearColor = d.vec3f(0.045, 0.15, 0.115);
+      if (weather === 1) {
+        farColor = d.vec3f(0.16, 0.36, 0.3);
+        nearColor = d.vec3f(0.075, 0.27, 0.13);
       }
-      if(nocturnal){
-        back=back*d.vec3f(0.20,0.27,0.43)+d.vec3f(0.0015,0.004,0.012);
-        if(weather===2&&height<ridge){
-          const star=perlin2d.sample(d.vec2f(at)*0.67);
-          if(star>0.73)back+=d.vec3f(0.34,0.42,0.58);
+      if (weather === 2) {
+        farColor = d.vec3f(0.019, 0.04, 0.072);
+        nearColor = d.vec3f(0.008, 0.024, 0.033);
+      }
+      if (weather === 4 || weather === 7) {
+        farColor = d.vec3f(0.095, 0.19, 0.21);
+        nearColor = d.vec3f(0.035, 0.12, 0.105);
+      }
+      if (weather === 5) {
+        farColor = d.vec3f(0.48, 0.61, 0.67);
+        nearColor = d.vec3f(0.2, 0.34, 0.39);
+      }
+      if (weather === 6) {
+        farColor = d.vec3f(0.13, 0.22, 0.22);
+        nearColor = d.vec3f(0.075, 0.15, 0.14);
+      }
+      const faceShade = 0.9 + detail * 0.22 + texture * 0.12;
+      const cap = 1 - std.smoothstep(ridge + 0.012, ridge + 0.07, height + texture * 0.012);
+      if (variant === 1 && weather !== 2 && weather !== 6)
+        farColor = std.mix(farColor, d.vec3f(0.48, 0.56, 0.57), cap * 0.62);
+      const farMask = std.smoothstep(ridge - 0.006, ridge + 0.006, height);
+      const nearMask = std.smoothstep(near - 0.006, near + 0.006, height);
+      back = std.mix(sky, farColor * faceShade, farMask);
+      back = std.mix(back, nearColor * (0.93 + texture * 0.14), nearMask);
+      if (weather === 6) {
+        const bank = std.smoothstep(0.52, 0.91, height + 0.05 * std.sin(across * 16.0));
+        const streak = perlin2d.sample(d.vec2f(across * 3.5, height * 22.0 + seconds.$ * 0.025));
+        back = std.mix(back, d.vec3f(0.42, 0.49, 0.51), bank * (0.54 + streak * 0.22));
+      }
+      if (nocturnal) {
+        back = back * d.vec3f(0.2, 0.27, 0.43) + d.vec3f(0.0015, 0.004, 0.012);
+        if (weather === 2 && height < ridge) {
+          const star = perlin2d.sample(d.vec2f(at) * 0.67);
+          if (star > 0.73) back += d.vec3f(0.34, 0.42, 0.58);
         }
-      }else{
-        const dawn=1-std.smoothstep(0.0,0.40,solar);
-        back=std.mix(back,back*d.vec3f(0.70,0.62,0.72)+d.vec3f(0.055,0.021,0.012)*height,dawn*0.72);
+      } else {
+        const dawn = 1 - std.smoothstep(0.0, 0.4, solar);
+        back = std.mix(
+          back,
+          back * d.vec3f(0.7, 0.62, 0.72) + d.vec3f(0.055, 0.021, 0.012) * height,
+          dawn * 0.72,
+        );
       }
-      back+=air*0.035;
+      back += air * 0.035;
     }
     return back;
   };
 
   /** The cave at a cell under its vapour: a falling stream, or the cell's own matter. */
-  const caveColor = (cell: number, at: d.v2i,pixel:d.v2f) => {
+  const caveColor = (cell: number, at: d.v2i, pixel: d.v2f) => {
     'use gpu';
     const center = d.vec2f(at) + 0.5;
     const air = light.lightAt(at);
     const traits = cells.traitsOf(cell);
-    const back=backdrop(at,pixel);
+    const back = backdrop(at, pixel);
     const glow = glowOf(traits.glow, cell, center, seconds.$);
     const streams = densities.streamsAt(at);
     const ribbon = ribbonOf(at, traits.kind, streams);
@@ -502,12 +584,17 @@ export function createDrawing(
       case Matter.lightning:
         return back + glow;
       case Matter.windTrace:
-        return std.mix(back,d.vec3f(0.55,0.85,0.94)+std.min(air*0.15,d.vec3f(0.2)),0.57);
+        return std.mix(back, d.vec3f(0.55, 0.85, 0.94) + std.min(air * 0.15, d.vec3f(0.2)), 0.57);
       case Matter.water:
-        if((climateAt(at)&255)===9)return waterColor(at,back,streams)+d.vec3f(0.055,0.23,0.30);
+        if ((climateAt(at) & 255) === 9)
+          return waterColor(at, back, streams) + d.vec3f(0.055, 0.23, 0.3);
         return waterColor(at, back, streams);
     }
-    if (traits.kind === Kind.gas || (matterOf(cell)===Matter.inlay&&(climateAt(at)&255)!==0)) return back;
+    if (
+      traits.kind === Kind.gas ||
+      (matterOf(cell) === Matter.inlay && (climateAt(at) & 255) !== 0)
+    )
+      return back;
     return solidColor(cell, at, glow);
   };
 
@@ -522,20 +609,21 @@ export function createDrawing(
     if (kind === Kind.fixed || kind === Kind.powder) veil = VAPOUR.solids;
     const steam = std.smoothstep(0, VAPOUR.full, mist.x) * VAPOUR.steam * veil;
     const smoke = std.smoothstep(0, VAPOUR.full, mist.y) * VAPOUR.smoke * veil;
-    const zone=climateAt(d.vec2i(std.floor(pixel)))&255;
-    let cloudLight=STEAM*(AMBIENT*VAPOUR.ambient+glowing);
-    if(zone===3||zone===4||zone===5||zone===7){
+    const zone = climateAt(d.vec2i(std.floor(pixel))) & 255;
+    let cloudLight = STEAM * (AMBIENT * VAPOUR.ambient + glowing);
+    if (zone === 3 || zone === 4 || zone === 5 || zone === 7) {
       // Keep equal cloud density approximately equally bright across lamps.
       // Still respond to HRC, with a neutral ambient floor and soft light cap.
-      const cloudY=d.f32((climateAt(d.vec2i(std.floor(pixel)))>>>8)&255)/255;
-      const shade=std.smoothstep(0.12,0.44,cloudY);
-      const cloudTexture=perlin2d.sample(pixel*0.055)*0.045;
-      const tint=std.mix(d.vec3f(0.43,0.49,0.55),d.vec3f(0.20,0.25,0.31),shade);
-      cloudLight=tint+cloudTexture+std.min(glowing*0.18,d.vec3f(0.11));
+      const cloudY = d.f32((climateAt(d.vec2i(std.floor(pixel))) >>> 8) & 255) / 255;
+      const shade = std.smoothstep(0.12, 0.44, cloudY);
+      const cloudTexture = perlin2d.sample(pixel * 0.055) * 0.045;
+      const tint = std.mix(d.vec3f(0.43, 0.49, 0.55), d.vec3f(0.2, 0.25, 0.31), shade);
+      cloudLight = tint + cloudTexture + std.min(glowing * 0.18, d.vec3f(0.11));
     }
-    if(zone===6)cloudLight=d.vec3f(0.45,0.52,0.55)+std.min(glowing*0.08,d.vec3f(0.08));
-    if((climateAt(d.vec2i(std.floor(pixel)))&(1<<26))!==0&&zone>=2&&zone<=7)cloudLight=cloudLight*d.vec3f(0.20,0.29,0.48)+std.min(glowing*0.08,d.vec3f(0.08));
-    const steamy = std.mix(color,cloudLight,steam);
+    if (zone === 6) cloudLight = d.vec3f(0.45, 0.52, 0.55) + std.min(glowing * 0.08, d.vec3f(0.08));
+    if ((climateAt(d.vec2i(std.floor(pixel))) & (1 << 26)) !== 0 && zone >= 2 && zone <= 7)
+      cloudLight = cloudLight * d.vec3f(0.2, 0.29, 0.48) + std.min(glowing * 0.08, d.vec3f(0.08));
+    const steamy = std.mix(color, cloudLight, steam);
     return std.mix(steamy, SMOKE * (AMBIENT + lit), smoke);
   };
 
@@ -552,17 +640,18 @@ export function createDrawing(
     }
 
     const cell = cells.cellAt(at);
-    const base = caveColor(cell, at,pixel);
-    const matter=matterOf(cell);
+    const base = caveColor(cell, at, pixel);
+    const matter = matterOf(cell);
     // In a chamber the unprinted part of an inlay must match the sky, not
     // expose a grey solid-cell rectangle around every high-resolution glyph.
-    let color=veiled(base,pixel,cells.traitsOf(cell).kind);
-    if(matter===Matter.lettering||matter===Matter.accent||matter===Matter.windTrace)color=d.vec3f(base);
-    if(matter===Matter.inlay){
-      const sample=std.textureLoad(inkView.$,d.vec2i(std.floor(pixel*INK_SCALE)),0);
-      const pigment=std.mix(d.vec3f(1.05,1.10,1.15),d.vec3f(0.65,0.95,1.00),sample.g);
+    let color = veiled(base, pixel, cells.traitsOf(cell).kind);
+    if (matter === Matter.lettering || matter === Matter.accent || matter === Matter.windTrace)
+      color = d.vec3f(base);
+    if (matter === Matter.inlay) {
+      const sample = std.textureLoad(inkView.$, d.vec2i(std.floor(pixel * INK_SCALE)), 0);
+      const pigment = std.mix(d.vec3f(1.05, 1.1, 1.15), d.vec3f(0.65, 0.95, 1.0), sample.g);
       // Final composition is after the vapour pass; no light bleed into letters.
-      color=std.mix(color,pigment,sample.r);
+      color = std.mix(color, pigment, sample.r);
     }
     return Seen({ color: d.vec4f(color, 1) });
   };
