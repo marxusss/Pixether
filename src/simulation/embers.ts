@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // Contains or derives from TypeGPU Kit Falling Sand (MIT), Copyright (c) 2026 Software Mansion.
 // Upstream license: public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt.
-import { type CameraBase, type Counters, Particle, particles } from '@typegpu/kit';
+import { type CameraBase, Particle, particles } from '@typegpu/kit';
 import { randf } from '@typegpu/noise';
 import { d, std, type TgpuRoot } from 'typegpu';
-import { BURN_LIFE, type Cells, cellOf, HEIGHT, Kind, Matter, matterOf } from './cells.ts';
+import { type Cells, cellOf, HEIGHT, Kind, Matter, matterOf } from './cells.ts';
 
 const CAPACITY = 2048;
 const GRAVITY_CELLS = 45;
@@ -21,9 +21,6 @@ const HALO = 0.2;
 /** Seconds an ember ignores its source material after birth. */
 const GRACE_SECONDS = 0.08;
 const STEAM_LIFE = 120;
-/** Chance an ember that lands on wood sets it alight. */
-const IGNITES = 0.2;
-
 const glowing = (ember: Particle, local: d.v2f) => {
   'use gpu';
   const radius = std.length(local);
@@ -34,17 +31,16 @@ const glowing = (ember: Particle, local: d.v2f) => {
   return d.vec4f(ember.color.rgb * brightness, 0);
 };
 
-/** Emits sparks from lava and burning wood. Sparks ignite wood and turn to steam on water. */
+/** Emits sparks from lava. Sparks turn to steam on contact with water. */
 export function createEmbers(
   root: TgpuRoot,
   options: {
     readonly camera: CameraBase;
     readonly step: number;
     readonly cells: Cells;
-    readonly counts: Pick<Counters<'burnt'>, 'add'>;
   },
 ) {
-  const { camera, step, cells, counts } = options;
+  const { camera, step, cells } = options;
 
   const land = (ember: Particle) => {
     'use gpu';
@@ -56,12 +52,7 @@ export function createEmbers(
     );
     const cell = cells.cellAt(at);
     if (cells.traitsOf(cell).kind === Kind.gas) return next;
-    randf.seed2(next.position.xy + next.seed);
-    const matter = matterOf(cell);
-    if (matter === Matter.wood && randf.sample() < IGNITES) {
-      cells.put(at, cellOf(Matter.burning, BURN_LIFE));
-      counts.add.burnt(1);
-    } else if (matter === Matter.water) {
+    if (matterOf(cell) === Matter.water) {
       cells.put(at, cellOf(Matter.steam, STEAM_LIFE));
     }
     next.life = next.age;

@@ -1,6 +1,7 @@
 import {
   conditions,
   precipitationGauge,
+  precipitationStrength,
   description,
   forecastAt,
   sunPosition,
@@ -192,7 +193,7 @@ export function renderPanels(
           'current',
           preview
             ? live.rain || live.snow
-            : Math.min(1, Math.max(0, Number(c?.rain ?? 0) * 0.12, Number(c?.snowfall ?? 0) * 0.3)),
+            : precipitationStrength(c?.rain ?? null, c?.snowfall ?? null, c?.interval),
           0,
           0,
           sunPosition(forecast),

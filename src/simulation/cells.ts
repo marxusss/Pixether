@@ -91,32 +91,10 @@ const TRAITS: Record<keyof typeof Matter, Traits> = {
     glow: [3.6, 1.05, 0.14],
   }),
   obsidian: material({ kind: Kind.powder, density: 3.5, fall: 1, albedo: [0.13, 0.1, 0.2] }),
-  wood: material({ kind: Kind.fixed, density: FIXED, albedo: [0.36, 0.2, 0.09] }),
-  burning: material({
-    kind: Kind.fixed,
-    density: FIXED,
-    decay: 0.1,
-    albedo: [0.06, 0.025, 0.012],
-    glow: [2.6, 0.62, 0.08],
-  }),
-  fire: material({
-    kind: Kind.gas,
-    density: 0.6,
-    fall: 0.5,
-    flow: 0.5,
-    decay: 1,
-    glow: [4, 1.5, 0.22],
-    extinction: [0.5, 0.5, 0.5],
-  }),
-  smoke: material({
-    kind: Kind.gas,
-    density: 0.5,
-    fall: 0.4,
-    flow: 0.5,
-    decay: 0.25,
-    albedo: [0.2, 0.18, 0.18],
-    extinction: [0.25, 0.25, 0.25],
-  }),
+  wood: material({ kind: Kind.fixed }), // Reserved upstream material ID.
+  burning: material({ kind: Kind.fixed }), // Reserved upstream material ID.
+  fire: material({ kind: Kind.fixed }), // Reserved upstream material ID.
+  smoke: material({ kind: Kind.fixed }), // Reserved upstream material ID.
   steam: material({
     kind: Kind.gas,
     density: 0.3,
@@ -126,21 +104,9 @@ const TRAITS: Record<keyof typeof Matter, Traits> = {
     albedo: [0.75, 0.78, 0.82],
     extinction: [0.04, 0.04, 0.04],
   }),
-  crystal: material({
-    kind: Kind.fixed,
-    density: FIXED,
-    albedo: [0.2, 0.5, 0.6],
-    glow: [0.25, 1.9, 2.6],
-    extinction: [2, 2, 2],
-  }),
-  ash: material({
-    kind: Kind.powder,
-    density: 1.5,
-    fall: 0.35,
-    flow: 0.2,
-    albedo: [0.22, 0.21, 0.2],
-  }),
-  spring: material({ kind: Kind.fixed, density: FIXED, albedo: BASALT }),
+  crystal: material({ kind: Kind.fixed }), // Reserved upstream material ID.
+  ash: material({ kind: Kind.fixed }), // Reserved upstream material ID.
+  spring: material({ kind: Kind.fixed }), // Reserved upstream material ID.
   drain: material({ kind: Kind.fixed, density: FIXED, albedo: BASALT }),
   panel: material({ kind: Kind.fixed, density: FIXED, albedo: [0.25, 0.29, 0.33] }),
   inlay: material({ kind: Kind.fixed, density: FIXED, albedo: [0.25, 0.29, 0.33] }),
@@ -231,11 +197,6 @@ export const MATERIALS = Object.values(TRAITS);
 const Grid = d.arrayOf(d.u32, CELLS);
 const Table = d.arrayOf(Material, MATERIALS.length);
 
-/** Lifetime a painted fire cell starts with, in decay steps. Fire fades as it ages. */
-export const FIRE_LIFE = 40;
-/** Lifetime of wood that paint or an ember sets alight, in decay steps. */
-export const BURN_LIFE = 255;
-
 const SHADE_SHIFT = 8;
 const LIFE_SHIFT = 16;
 const FLOW_SHIFT = 24;
@@ -314,15 +275,6 @@ export const lifeOf = (cell: number) => {
 };
 
 /**
- * Creates a spring emitting `pours` with a per-step probability in units of 1/255. Keeps the
- * shade of `rock`, the rock cell it replaces.
- */
-export const springOf = (pours: number, chance: number, rock: number) => {
-  'use gpu';
-  return pack(Matter.spring, rock >>> SHADE_SHIFT, pours, chance);
-};
-
-/**
  * Creates a drain for touching grains and liquids. `water` enables draining water. Probability
  * is per step in units of 1/255. Keeps the shade of `rock`, the rock cell it replaces.
  */
@@ -334,18 +286,6 @@ export const drainOf = (chance: number, water: boolean, rock: number) => {
 export const drainsWater = (cell: number) => {
   'use gpu';
   return cell >>> FLOW_SHIFT !== 0;
-};
-
-/** Creates a crystal cell with facet shade and base-to-tip progress from 0 to 1. */
-export const crystalOf = (facet: number, along: number) => {
-  'use gpu';
-  return pack(Matter.crystal, std.saturate(facet) * 255, std.saturate(along) * 255, 0);
-};
-
-/** Spring emission probability per step, from 0 to 1. */
-export const pourOf = (cell: number) => {
-  'use gpu';
-  return d.f32(cell >>> FLOW_SHIFT) / 255;
 };
 
 export const rightward = (cell: number) => {

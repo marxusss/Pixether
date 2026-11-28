@@ -8,10 +8,7 @@ import { randf, perlin2d } from '@typegpu/noise';
 import { sdLine } from '@typegpu/sdf';
 import { d, std, type TgpuRoot, type TgpuCommandEncoder } from 'typegpu';
 import {
-  BURN_LIFE,
-  FIRE_LIFE,
   cellOf,
-  crystalOf,
   rockOf,
   gridKernel,
   GROUPS,
@@ -30,8 +27,7 @@ export type BrushStroke = {
   radius: number;
 };
 const STROKES = 64,
-  POURED = 0.45,
-  PAINTED_CRYSTAL = 0.6;
+  POURED = 0.45;
 const Stroke = d.struct({ start: d.vec2f, finish: d.vec2f, radius: d.f32, matter: d.u32 });
 const Batch = d.struct({
   count: d.u32,
@@ -41,13 +37,6 @@ const Batch = d.struct({
   top: d.u32,
   bottom: d.u32,
 });
-const facetOf = (across: number) => {
-  'use gpu';
-  if (across < -0.34) return d.f32(0.5);
-  if (across > 0.34) return d.f32(0.75);
-  return d.f32(1);
-};
-
 const strataAt = (p: d.v2f) => {
   'use gpu';
   const beds = perlin2d.sample(p * d.vec2f(0.025, 0.11)) * 0.5 + 0.5;
@@ -84,25 +73,12 @@ export function createBrush(
     }
     // Smash is a tool, not a material ID: existing solid cells become falling rubble.
     if (matter === Brush.pickaxe) {
-      if (
-        matterOf(cell) === Matter.rock ||
-        matterOf(cell) === Matter.crystal ||
-        matterOf(cell) === Matter.wood
-      )
-        return cellOf(Matter.obsidian, 0);
+      if (matterOf(cell) === Matter.rock) return cellOf(Matter.obsidian, 0);
       return d.u32(cell);
     }
     if (matter === Matter.empty) return d.u32(Matter.empty);
     if (matter === Matter.rock) return rockAt(p);
-    if (matter === Matter.crystal) {
-      return crystalOf(facetOf(randf.sample() * 2 - 1), PAINTED_CRYSTAL);
-    }
-    if (cells.traitsOf(matter).kind === Kind.fixed) return cellOf(matter, 0);
-    if (matter === Matter.fire && now === Kind.fixed) {
-      if (matterOf(cell) === Matter.wood) return cellOf(Matter.burning, BURN_LIFE);
-      return d.u32(cell);
-    }
-    if (now === Kind.gas && randf.sample() < POURED) return cellOf(matter, FIRE_LIFE);
+    if (now === Kind.gas && randf.sample() < POURED) return cellOf(matter, 0);
     return d.u32(cell);
   };
 

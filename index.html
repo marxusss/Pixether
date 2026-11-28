@@ -3,11 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <noscript
+      ><style>
+        #world,
+        #attribution {
+          display: none;
+        }
+      </style></noscript
+    >
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Pixether — Pixel Weather</title>
     <meta name="description" content="An interactive pixel weather forecast powered by WebGPU." />
   </head>
   <body>
+    <noscript
+      ><p>
+        Pixether requires JavaScript and WebGPU for the interactive weather simulation. Enable
+        JavaScript to use the forecast.
+      </p></noscript
+    >
     <canvas
       id="world"
       aria-busy="true"

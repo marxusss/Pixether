@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // Contains or derives from TypeGPU Kit Falling Sand (MIT), Copyright (c) 2026 Software Mansion.
 // Upstream license: public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt.
-import { pipelines, type Counters } from '@typegpu/kit';
+import { pipelines } from '@typegpu/kit';
 import { randf } from '@typegpu/noise';
 import { d, std, tgpu, type TgpuComputePass, type TgpuRoot } from 'typegpu';
 import {
-  BURN_LIFE,
   cellOf,
   type Cells,
   drainsWater,
-  FIRE_LIFE,
   gridKernel,
   HEIGHT,
   Kind,
@@ -17,7 +15,6 @@ import {
   lifeOf,
   Matter,
   matterOf,
-  pourOf,
   rightward,
   turned,
   WIDTH,
@@ -44,17 +41,10 @@ const SPRAY = 0.05;
 /** Sideways-drift multiplier for gas with nothing above it. */
 const LOOSE_DRIFT = 0.3;
 
-const LAVA_IGNITES = 0.05;
-const FIRE_SPREADS = 0.006;
-const EMBER_SPREADS = 0.002;
 /** Per-step probabilities of lava melting sand and obsidian on contact. */
 const MELTS_SAND = 0.03;
 const MELTS_OBSIDIAN = 0.01;
-const DOUSED = 0.08;
-const FLAMES = 0.04;
-const SMOKES = 0.3;
 const CONDENSES = 0.35;
-const CHARS = 0.4;
 /** Chance a step that a lava surface or a burning cell spits an ember. */
 const SPITS = 0.0025;
 /** Per-step probability of young steam spreading sideways into air and halving its lifetime. */
@@ -64,12 +54,6 @@ const YOUNG_STEAM = 90;
 
 /** Minimum and maximum lifetimes in decay steps. */
 const STEAM_LIFE = { least: 60, most: 170 };
-const SMOKE_LIFE = { least: 80, most: 200 };
-const FLAME_LIFE = { least: 12, most: FIRE_LIFE };
-const KINDLED_LIFE = { least: 180, most: BURN_LIFE };
-
-const Controls = d.struct({ springs: d.u32 });
-
 const between = tgpu.fn(
   [d.f32, d.f32],
   d.f32,
@@ -86,21 +70,12 @@ export function createRules(
   root: TgpuRoot,
   options: {
     readonly cells: Cells;
-    readonly counts: Pick<Counters<'cooled' | 'burnt'>, 'add'>;
     /** Emits from a cell in y-down coordinates, with `heat` from 0 to 1. */
     readonly spark: (at: d.v2f, heat: number) => void;
   },
 ) {
-  const { cells, counts, spark } = options;
+  const { cells, spark } = options;
   const tick = root.createMutable(d.u32);
-  const controls = root.createUniform(Controls, { springs: 0 });
-
-  const ignite = () => {
-    'use gpu';
-    counts.add.burnt(1);
-    return cellOf(Matter.burning, between(KINDLED_LIFE.least, KINDLED_LIFE.most));
-  };
-
   /** Contact reaction for `a` and `b`. */
   const act = (a: number, b: number) => {
     'use gpu';
@@ -113,43 +88,12 @@ export function createRules(
         if (other === Matter.water) {
           first = cellOf(Matter.obsidian, 0);
           second = cellOf(Matter.steam, between(STEAM_LIFE.least, STEAM_LIFE.most));
-          counts.add.cooled(1);
-        } else if (other === Matter.wood && randf.sample() < LAVA_IGNITES) {
-          second = ignite();
         } else if (other === Matter.sand && randf.sample() < MELTS_SAND) {
           second = d.u32(Matter.empty);
         } else if (other === Matter.obsidian && randf.sample() < MELTS_OBSIDIAN) {
           second = cellOf(Matter.lava, 0);
         }
         break;
-      case Matter.burning:
-      case Matter.fire: {
-        const burning = actor === Matter.burning;
-        if (other === Matter.wood) {
-          const spreading = burning ? EMBER_SPREADS : FIRE_SPREADS;
-          if (randf.sample() < spreading) second = ignite();
-        } else if (other === Matter.water) {
-          if (randf.sample() < DOUSED) {
-            if (burning) first = cellOf(Matter.wood, 0);
-            else first = cellOf(Matter.steam, between(STEAM_LIFE.least, STEAM_LIFE.most));
-            second = cellOf(Matter.steam, between(STEAM_LIFE.least, STEAM_LIFE.most));
-          }
-        } else if (burning && other === Matter.empty && randf.sample() < FLAMES) {
-          second = cellOf(Matter.fire, between(FLAME_LIFE.least, FLAME_LIFE.most));
-        }
-        break;
-      }
-      case Matter.spring: {
-        const pours = lifeOf(a);
-        const open = cells.traitsOf(b).kind === Kind.gas;
-        if (open && controls.$.springs !== 0 && randf.sample() < pourOf(a)) {
-          second = cellOf(pours, 0);
-        } else if (pours === Matter.lava && other === Matter.obsidian) {
-          // Melt cooled crust around the lava spout to keep it open
-          second = cellOf(Matter.lava, 0);
-        }
-        break;
-      }
       case Matter.steam: {
         const life = lifeOf(a);
         if (other === Matter.empty && life > YOUNG_STEAM && randf.sample() < BILLOWS) {
@@ -192,16 +136,8 @@ export function createRules(
     if (decay === 0 || randf.sample() >= decay) return d.u32(cell);
     if (lifeOf(cell) > 1) return cell - LIFE_ONE;
     switch (matterOf(cell)) {
-      case Matter.fire:
-        if (randf.sample() < SMOKES) {
-          return cellOf(Matter.smoke, between(SMOKE_LIFE.least, SMOKE_LIFE.most));
-        }
-        break;
       case Matter.steam:
         if (randf.sample() < CONDENSES) return cellOf(Matter.water, 0);
-        break;
-      case Matter.burning:
-        if (randf.sample() < CHARS) return cellOf(Matter.ash, 0);
         break;
     }
     return d.u32(Matter.empty);
@@ -331,12 +267,12 @@ export function createRules(
     return d.vec2u(left, right);
   };
 
-  /** Spits an ember from lava or a burning cell with air above it. */
+  /** Spits an ember from lava with air above it. */
   const spits = (over: number, hot: number, at: d.v2i) => {
     'use gpu';
     if (matterOf(over) !== Matter.empty) return;
     const matter = matterOf(hot);
-    if (matter !== Matter.lava && matter !== Matter.burning) return;
+    if (matter !== Matter.lava) return;
     if (randf.sample() < SPITS) spark(d.vec2f(at) + 0.5, randf.sample());
   };
 
@@ -427,7 +363,6 @@ export function createRules(
   const flows = Array.from({ length: FLOW_PASSES }, (_, pass) => pairings[pass % 2]).flat();
 
   return {
-    controls,
     initAsync: () => pipelines.compile([ticking, stepping, ...pairings.flat()]),
     /** Steps all cells, then moves liquids along their rows. */
     step(pass: TgpuComputePass) {
@@ -442,7 +377,6 @@ export function createRules(
     },
     destroy() {
       tick.buffer.destroy();
-      controls.buffer.destroy();
     },
   };
 }

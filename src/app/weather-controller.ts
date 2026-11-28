@@ -139,6 +139,7 @@ export function createWeatherController(
   text.search.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       cancelQuery();
+      searchSource = null;
       text.search.value = '';
       text.showResults([], '', selectPlace);
     }

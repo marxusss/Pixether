@@ -38,6 +38,7 @@ export function createDrawingCommands(scale: number, mobile: boolean, place: Pla
   ) {
     const at = atLocal(p, x, y);
     glyphs.push({
+      owner: p.owner,
       text: value,
       x: at.x,
       y: at.y,
@@ -60,6 +61,7 @@ export function createDrawingCommands(scale: number, mobile: boolean, place: Pla
   function bar(p: Panel, x: number, y: number, w: number, h: number, accent = false) {
     const at = atLocal(p, x + w / 2, y + h / 2);
     glyphs.push({
+      owner: p.owner,
       x: at.x,
       y: at.y,
       size: 0,
@@ -88,6 +90,7 @@ export function createDrawingCommands(scale: number, mobile: boolean, place: Pla
   ) {
     const at = atLocal(p, x + w / 2, y + h / 2);
     dioramas.push({
+      owner: p.owner,
       x: at.x,
       y: at.y,
       w: w * scale,

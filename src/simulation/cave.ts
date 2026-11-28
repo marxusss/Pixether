@@ -376,7 +376,7 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
       return;
     }
     if (matterOf(cell) === Matter.sun) cell = d.u32(Matter.empty);
-    // The original crystal emitters sit behind the clipped scene edge rather than on-screen.
+    // Sky emitters sit behind the clipped scene edge rather than on-screen.
     if (gid.y + 3 === controls.$.top && gid.x % 4 < 3) {
       cells.put(at, cellOf(Matter.sky, 0));
       return;
@@ -510,7 +510,7 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
         next = rasterize(weather.polygons(), rect, { owners });
         const surfaceMask = next.slice();
         const skyMap = new Uint32Array(N);
-        const mini = carveDioramas(next, rect, weather.dioramas(), skyMap);
+        const mini = carveDioramas(next, rect, weather.dioramas(), skyMap, owners);
         // Damage follows its owning card, not the neighboring card's pixels.
         const damage = rasterize(weather.damage(), rect, { clipTo: owners }),
           fractures = rasterize(weather.takeBroken(), rect, { clipTo: lastOwners });
@@ -521,7 +521,7 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
             surfaceMask[k] = 0;
             skyMap[k] = 0;
           }
-        if (ink.render(rect, surfaceMask, weather.glyphs(), rev, true))
+        if (ink.render(rect, surfaceMask, owners, weather.glyphs(), rev, true))
           glyphMask.buffer.write(ink.cells.buffer);
         const data = new Uint32Array(N);
         for (let k = 0; k < N; k++) {

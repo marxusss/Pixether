@@ -232,8 +232,11 @@ export function conditions(w: Forecast | null, preview: Mode | null): Conditions
   const visibility = Number(w!.hourly.visibility[index] ?? 10000);
   return {
     mode,
-    rain: clamp(Number(c.rain) * 0.12 + (mode === 'rainy' || mode === 'thunderstorm' ? 0.15 : 0)),
-    snow: clamp(Number(c.snowfall) * 0.3 + (mode === 'snowy' ? 0.08 : 0)),
+    rain: clamp(
+      precipitationStrength(c.rain, 0, c.interval) +
+        (mode === 'rainy' || mode === 'thunderstorm' ? 0.15 : 0),
+    ),
+    snow: clamp(precipitationStrength(0, c.snowfall, c.interval) + (mode === 'snowy' ? 0.08 : 0)),
     fog: clamp((1 - visibility / 10000) * 0.8),
     wind:
       Math.sin((Number(c.wind_direction_10m) * Math.PI) / 180 + Math.PI) *
@@ -263,7 +266,7 @@ export function sunPosition(f: Forecast | null, time?: string) {
 export function forecastAt(f: Forecast, index: number): Forecast {
   const h = f.hourly;
   index = Math.max(0, Math.min(h.time.length - 1, index));
-  const current: Forecast['current'] = { ...f.current, time: h.time[index] };
+  const current: Forecast['current'] = { ...f.current, time: h.time[index], interval: 3600 };
   for (const key of currentFields) {
     current[key] = h[key][index] ?? null;
   }
@@ -301,4 +304,21 @@ export function precipitationGauge(amount: number | null | undefined) {
   const maximum =
     [1, 2, 5, 10].map((step) => step * magnitude).find((step) => step >= value) ?? magnitude * 10;
   return { value, maximum, fill: value / maximum };
+}
+
+/** Amount-based miniature intensity. Normalize hourly amounts to the current-weather 15-minute basis. */
+export function precipitationStrength(rain: Measurement, snow: Measurement, interval = 900) {
+  return clamp((Math.max(0, Number(rain) * 0.12, Number(snow) * 0.3) * 900) / interval);
+}
+export function hourlyStrength(f: Forecast, index: number) {
+  return precipitationStrength(f.hourly.rain[index], f.hourly.snowfall[index], 3600);
+}
+export function dailyStrength(f: Forecast, index: number) {
+  const date = f.daily.time[index];
+  const mode = modeOf(f.daily.weather_code[index]);
+  let peak = 0;
+  for (let k = 0; k < f.hourly.time.length; k++)
+    if (f.hourly.time[k].startsWith(date + 'T') && modeOf(f.hourly.weather_code[k]) === mode)
+      peak = Math.max(peak, hourlyStrength(f, k));
+  return peak || clamp((Number(f.daily.precipitation_sum[index]) * 0.12) / 96);
 }

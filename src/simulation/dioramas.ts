@@ -3,6 +3,7 @@ import { WIDTH, HEIGHT } from './cells.ts';
 import type { Mode } from '../weather/forecast.ts';
 export type DioramaKind = 'weather' | 'current' | 'wind' | 'humidity' | 'precip';
 export type Diorama = {
+  owner: number;
   x: number;
   y: number;
   w: number;
@@ -24,6 +25,7 @@ export function carveDioramas(
   world: DOMRect,
   chambers: Diorama[],
   climate: Uint32Array,
+  owners?: Uint32Array,
 ) {
   const field = new Uint32Array(WIDTH * HEIGHT),
     ratio = WIDTH / world.width;
@@ -74,7 +76,7 @@ export function carveDioramas(
         if (u < 0 || u >= w || v < 0 || v >= h) continue;
         const k = y * WIDTH + x;
         // Carve only inside the original tablet. Two or more cells of frame surround each chamber.
-        if (!mask[k]) continue;
+        if (!mask[k] || (owners && owners[k] !== d.owner)) continue;
         mask[k] = 0;
         let code = 1;
         const q = u / w,
@@ -141,7 +143,7 @@ export function carveDioramas(
             bottom = 0.78;
           if (q >= left && q <= right && t >= top && t <= bottom) {
             const edge =
-              Math.min((q - left) * w, (right - q) * w, (t - top) * h, (bottom - t) * h) < 1.35;
+              Math.min((q - left) * w, (right - q) * w, (t - top) * h, (bottom - t) * h) < 1.5;
             if (edge) code = 27;
             else {
               code = 117;

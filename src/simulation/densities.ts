@@ -49,7 +49,6 @@ export function createDensities(root: TgpuRoot, cells: Cells) {
         if (matter === Matter.steam) mist.x += weight * youth;
         if (matter === Matter.mist) mist.x += weight * 0.75;
         if (matter === Matter.cloudVapour) mist.x += weight * 1.25;
-        if (matter === Matter.smoke) mist.y += weight * youth;
         weights += weight;
       }
     }

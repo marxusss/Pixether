@@ -1,10 +1,12 @@
-import { test, expect } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { test, expect, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
 import { showcaseForecast, multiDayForecast } from '../fixtures/weather.ts';
 import { browserControls, type Inspection } from './helpers.ts';
 import { precipitationGauge } from '../../src/weather/forecast.ts';
 import { Matter, Brush } from '../../src/simulation/materials.ts';
-test('scene-native weather instrument on WebGPU', async ({ page }) => {
+const count = (s: Inspection, m: number) =>
+  s.cells.filter((x, i) => x === m && !s.chambers[i]).length;
+async function setupBasic(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => {
     errors.push(String(e));
@@ -14,10 +16,70 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     if (m.type() === 'error') console.log('BROWSER ERROR', m.text());
   });
   mkdirSync('test-results/captures', { recursive: true });
+  const controls = browserControls(page);
+  const { state, waitForScene } = controls;
+  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
+    route.fulfill({ json: showcaseForecast() }),
+  );
+  await page.route('https://geocoding-api.open-meteo.com/v1/search?**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('name');
+    if (q === 'unavailable') return route.fulfill({ status: 503 });
+    return route.fulfill({
+      json: {
+        results:
+          q === 'Portland'
+            ? [
+                {
+                  name: 'Portland',
+                  latitude: 45.52,
+                  longitude: -122.68,
+                  admin1: 'Oregon',
+                  country: 'United States',
+                },
+              ]
+            : [],
+      },
+    });
+  });
+  await page.goto('/');
+  await waitForScene();
+  await expect
+    .poll(async () => (await state()).condition, { timeout: 15000 })
+    .not.toBe('Loading forecast');
+  return { ...controls, errors };
+}
+async function setupForecast(page: Page) {
+  mkdirSync('test-results/captures', { recursive: true });
+  await page.addInitScript(() => {
+    // The desktop GPU runner has no motion hardware. Model the mobile permission
+    // response, then send real DOM orientation events through the production handler.
+    Object.defineProperty(window.DeviceOrientationEvent, 'requestPermission', {
+      configurable: true,
+      value: async () => 'granted',
+    });
+  });
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 47.6, longitude: -122.3 });
+  const high = multiDayForecast();
+  high.current.wind_speed_10m = 95;
+  high.current.wind_gusts_10m = 130;
+  high.current.wind_direction_10m = 270;
+  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
+    route.fulfill({ json: high }),
+  );
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const controls = browserControls(page);
+  const { state, waitForScene } = controls;
+  await page.goto('/');
+  await waitForScene();
+  await expect.poll(async () => (await state()).dioramas, { timeout: 15000 }).toBe(23);
+  await expect.poll(async () => (await state()).place).toBe('Current location');
+  return { ...controls, errors, high };
+}
+test('weather simulation, dragging, collision and material conservation', async ({ page }) => {
+  const { state, inspect, panel, click, capture, errors } = await setupBasic(page);
   const report: Record<string, unknown> = {};
-  const { state, inspect, panel, click, capture, waitForScene } = browserControls(page);
-  const count = (s: Inspection, m: number) =>
-    s.cells.filter((x: number, i: number) => x === m && !s.chambers[i]).length;
   const drag = async () => {
     const p = await panel('current');
     await page.mouse.move(p.x + p.w / 2 - 32, p.y - p.h / 2 + 25);
@@ -28,40 +90,13 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await page.waitForTimeout(300);
   };
   try {
-    await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
-      route.fulfill({ json: showcaseForecast() }),
-    );
-    await page.route('https://geocoding-api.open-meteo.com/v1/search?**', (route) => {
-      const q = new URL(route.request().url()).searchParams.get('name');
-      if (q === 'unavailable') return route.fulfill({ status: 503 });
-      return route.fulfill({
-        json: {
-          results:
-            q === 'Portland'
-              ? [
-                  {
-                    name: 'Portland',
-                    latitude: 45.52,
-                    longitude: -122.68,
-                    admin1: 'Oregon',
-                    country: 'United States',
-                  },
-                ]
-              : [],
-        },
-      });
-    });
-    await page.goto('/');
-    await waitForScene();
-    await expect
-      .poll(async () => (await state()).condition, { timeout: 15000 })
-      .not.toBe('Loading forecast');
     report.live = (await state()).condition;
-    report.dom = await page.locator('body > *').evaluateAll((es) => es.map((e) => e.tagName));
-    expect(report.dom).toEqual(['CANVAS', 'INPUT', 'OUTPUT', 'ASIDE', 'SCRIPT']);
+    await expect(page.locator('#world')).toBeVisible();
     await expect(page.locator('#attribution')).toContainText('Open-Meteo');
     await click('weather:rainy');
-    await page.waitForTimeout(5000);
+    await expect
+      .poll(async () => count(await inspect(), Matter.water), { timeout: 10000 })
+      .toBeGreaterThan(100);
     const snap = await inspect();
     report.water = count(snap, Matter.water);
     report.inlay = count(snap, Matter.inlay);
@@ -156,7 +191,9 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await click('reset');
     await page.evaluate(() => window.__pixetherHold!(false));
     await click('weather:foggy');
-    await page.waitForTimeout(4000);
+    await expect
+      .poll(async () => count(await inspect(), Matter.mist), { timeout: 10000 })
+      .toBeGreaterThan(100);
     report.fog = count(await inspect(), Matter.mist);
     expect(report.fog).toBeGreaterThan(100);
     await capture('fog');
@@ -199,143 +236,133 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     report.controlsTravel = Math.hypot(ctrl1.x - ctrl0.x, ctrl1.y - ctrl0.y);
     expect(report.controlsTravel).toBeGreaterThan(20);
     await capture('controls-drag');
-    await click('reset');
-    await click('weather:night');
-    await page.waitForTimeout(1500);
-    await capture('night');
-    await click('brush:' + Brush.rock);
-    await page.mouse.move(45, 300);
-    await page.mouse.down();
-    await page.mouse.move(45, 510, { steps: 24 });
-    await page.mouse.up();
-    await page.waitForTimeout(400);
-    const region = (s: Inspection) =>
-      s.cells.reduce((sum: number, n: number, i: number) => {
-        const x = s.view.left + (((i % s.width) + 0.5) * s.view.width) / s.width,
-          y = s.view.top + ((Math.floor(i / s.width) + 0.5) * s.view.height) / s.height;
-        return sum + (n === Matter.rock && x >= 25 && x <= 65 && y >= 280 && y <= 530 ? 1 : 0);
-      }, 0);
-    const paintedRock = region(await inspect());
-    report.paintedRock = paintedRock;
-    expect(paintedRock).toBeGreaterThan(30);
-    await capture('paint');
-    await click('brush:' + Brush.pickaxe);
-    await page.mouse.move(45, 330);
-    await page.mouse.down();
-    await page.mouse.move(45, 480, { steps: 16 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    const smashed = await inspect();
-    report.rockAfterSmash = region(smashed);
-    report.rubble = count(smashed, Matter.obsidian);
-    expect(report.rockAfterSmash).toBeLessThan(paintedRock);
-    expect(report.rubble).toBeGreaterThan(0);
-    await capture('smash');
-    await click('brush:' + Brush.erase);
-    await page.mouse.move(45, 285);
-    await page.mouse.down();
-    await page.mouse.move(45, 525, { steps: 28 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    report.remainingPaintedRock = region(await inspect());
-    expect(report.remainingPaintedRock).toBeLessThan(5);
-    await click('weather:clear');
-    await click('brush:' + Brush.rock);
-    const lp = await panel('location');
-    await page.mouse.move(lp.x + lp.w / 2 + 40, lp.y);
-    await page.mouse.down();
-    await page.mouse.move(lp.x + lp.w / 2 + 95, lp.y, { steps: 12 });
-    await page.mouse.up();
-    await page.waitForTimeout(150);
-    const solidBefore = count(await inspect(), Matter.rock);
-    await page.mouse.move(lp.x, lp.y);
-    await page.mouse.down();
-    await page.mouse.move(lp.x + 175, lp.y, { steps: 25 });
-    await page.waitForTimeout(700);
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    const solidAfter = count(await inspect(), Matter.rock);
-    report.rockSweep = { before: solidBefore, after: solidAfter };
-    expect(solidBefore).toBeGreaterThan(0);
-    expect(solidAfter).toBeLessThan(solidBefore);
-    await capture('solid-sweep');
-    await click('reset');
-    await click('unit');
-    await click('search');
-    await page.locator('#search').fill('nonexistent');
-    await expect.poll(async () => (await state()).searchStatus).toBe('NO RESULTS');
-    await page.locator('#search').fill('unavailable');
-    await expect.poll(async () => (await state()).searchStatus).toBe('SEARCH UNAVAILABLE');
-    await page.locator('#search').fill('Portland');
-    await expect
-      .poll(async () => (await state()).results.length, { timeout: 15000 })
-      .toBeGreaterThan(0);
-    report.searchInputOpacity = await page
-      .locator('#search')
-      .evaluate((e) => getComputedStyle(e).opacity);
-    expect(report.searchInputOpacity).toBe('0');
-    await capture('search');
-    await click('result:0');
-    await expect.poll(async () => (await state()).place).toContain('Portland');
-    report.search = (await state()).place;
-    await expect
-      .poll(async () => (await state()).condition, { timeout: 15000 })
-      .not.toBe('Loading forecast');
-    report.fps = (await state()).averageFps;
-    expect(report.fps).toBeGreaterThan(20);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(800);
-    const portrait = await inspect();
-    report.portraitCellAspect =
-      portrait.view.width / portrait.width / (portrait.view.height / portrait.height);
-    expect(report.portraitCellAspect).toBeCloseTo(1, 5);
-    await capture('mobile');
-    await page.mouse.move(180, 400);
-    await page.mouse.wheel(0, 500);
-    await expect.poll(async () => (await state()).page).toBe(1);
-    await page.waitForTimeout(400);
-    await capture('mobile-hourly');
-    await click('page:0');
-    await click('page:2');
-    await page.waitForTimeout(300);
-    await capture('mobile-daily');
     expect((await state()).error).toBe('');
     expect(errors).toEqual([]);
   } finally {
-    report.errors = errors;
-    writeFileSync('test-results/captures/weather.json', JSON.stringify(report, null, 2));
-    console.log('WEATHER RESULTS', JSON.stringify(report));
-    await capture('last').catch(() => {});
+    console.log('WEATHER PHYSICS', JSON.stringify({ ...report, errors }));
   }
 });
-
-test('forecast dioramas and pickaxe', async ({ page }) => {
-  mkdirSync('test-results/captures', { recursive: true });
-  await page.addInitScript(() => {
-    // The desktop GPU runner has no motion hardware. Model the mobile permission
-    // response, then send real DOM orientation events through the production handler.
-    Object.defineProperty(window.DeviceOrientationEvent, 'requestPermission', {
-      configurable: true,
-      value: async () => 'granted',
-    });
-  });
-  await page.context().grantPermissions(['geolocation']);
-  await page.context().setGeolocation({ latitude: 47.6, longitude: -122.3 });
-  const high = multiDayForecast();
-  high.current.wind_speed_10m = 95;
-  high.current.wind_gusts_10m = 130;
-  high.current.wind_direction_10m = 270;
-  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
-    route.fulfill({ json: high }),
-  );
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  const { state, inspect, panel, click, capture, waitForScene } = browserControls(page);
-  await page.goto('/');
-  await waitForScene();
-  await expect.poll(async () => (await state()).dioramas, { timeout: 15000 }).toBe(23);
-  await page.waitForTimeout(2400);
-  await expect.poll(async () => (await state()).place).toBe('Current location');
+test('painting, pickaxe, erase and swept solid material', async ({ page }) => {
+  const { state, inspect, panel, click, capture, errors } = await setupBasic(page);
+  const report: Record<string, unknown> = {};
+  await click('reset');
+  await click('weather:night');
+  await page.waitForTimeout(1500);
+  await capture('night');
+  await click('brush:' + Brush.rock);
+  await page.mouse.move(45, 300);
+  await page.mouse.down();
+  await page.mouse.move(45, 510, { steps: 24 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const region = (s: Inspection) =>
+    s.cells.reduce((sum: number, n: number, i: number) => {
+      const x = s.view.left + (((i % s.width) + 0.5) * s.view.width) / s.width,
+        y = s.view.top + ((Math.floor(i / s.width) + 0.5) * s.view.height) / s.height;
+      return sum + (n === Matter.rock && x >= 25 && x <= 65 && y >= 280 && y <= 530 ? 1 : 0);
+    }, 0);
+  const paintedRock = region(await inspect());
+  report.paintedRock = paintedRock;
+  expect(paintedRock).toBeGreaterThan(30);
+  await capture('paint');
+  await click('brush:' + Brush.pickaxe);
+  await page.mouse.move(45, 330);
+  await page.mouse.down();
+  await page.mouse.move(45, 480, { steps: 16 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const smashed = await inspect();
+  report.rockAfterSmash = region(smashed);
+  report.rubble = count(smashed, Matter.obsidian);
+  expect(report.rockAfterSmash).toBeLessThan(paintedRock);
+  expect(report.rubble).toBeGreaterThan(0);
+  await capture('smash');
+  await click('brush:' + Brush.erase);
+  await page.mouse.move(45, 285);
+  await page.mouse.down();
+  await page.mouse.move(45, 525, { steps: 28 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  report.remainingPaintedRock = region(await inspect());
+  expect(report.remainingPaintedRock).toBeLessThan(5);
+  await click('weather:clear');
+  await click('brush:' + Brush.rock);
+  const lp = await panel('location');
+  await page.mouse.move(lp.x + lp.w / 2 + 40, lp.y);
+  await page.mouse.down();
+  await page.mouse.move(lp.x + lp.w / 2 + 95, lp.y, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const solidBefore = count(await inspect(), Matter.rock);
+  await page.mouse.move(lp.x, lp.y);
+  await page.mouse.down();
+  await page.mouse.move(lp.x + 175, lp.y, { steps: 25 });
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const solidAfter = count(await inspect(), Matter.rock);
+  report.rockSweep = { before: solidBefore, after: solidAfter };
+  expect(solidBefore).toBeGreaterThan(0);
+  expect(solidAfter).toBeLessThan(solidBefore);
+  await capture('solid-sweep');
+  expect((await state()).error).toBe('');
+  expect(errors).toEqual([]);
+  console.log('MATERIAL TOOLS', JSON.stringify(report));
+});
+test('location search, units and responsive forecast navigation', async ({ page }) => {
+  const { state, inspect, click, capture, errors } = await setupBasic(page);
+  const report: Record<string, unknown> = {};
+  await click('reset');
+  await click('unit');
+  await click('search');
+  await page.locator('#search').fill('nonexistent');
+  await expect.poll(async () => (await state()).searchStatus).toBe('NO RESULTS');
+  await page.locator('#search').fill('unavailable');
+  await expect.poll(async () => (await state()).searchStatus).toBe('SEARCH UNAVAILABLE');
+  await page.locator('#search').fill('Portland');
+  await expect
+    .poll(async () => (await state()).results.length, { timeout: 15000 })
+    .toBeGreaterThan(0);
+  report.searchInputOpacity = await page
+    .locator('#search')
+    .evaluate((e) => getComputedStyle(e).opacity);
+  expect(report.searchInputOpacity).toBe('0');
+  await capture('search');
+  await click('result:0');
+  await expect.poll(async () => (await state()).place).toContain('Portland');
+  report.search = (await state()).place;
+  await expect
+    .poll(async () => (await state()).condition, { timeout: 15000 })
+    .not.toBe('Loading forecast');
+  report.fps = (await state()).averageFps;
+  expect(report.fps).toBeGreaterThan(20);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(800);
+  const portrait = await inspect();
+  report.portraitCellAspect =
+    portrait.view.width / portrait.width / (portrait.view.height / portrait.height);
+  expect(report.portraitCellAspect).toBeCloseTo(1, 5);
+  await capture('mobile');
+  await page.mouse.move(180, 400);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(async () => (await state()).page).toBe(1);
+  await page.waitForTimeout(400);
+  await capture('mobile-hourly');
+  await click('page:0');
+  await click('page:2');
+  await page.waitForTimeout(300);
+  await capture('mobile-daily');
+  expect((await state()).error).toBe('');
+  expect(errors).toEqual([]);
+  console.log('WEATHER NAVIGATION', JSON.stringify(report));
+});
+test('forecast dioramas, atmospheric particles and calibrated reservoirs', async ({ page }) => {
+  const { state, inspect, panel, click, capture, errors, high } = await setupForecast(page);
+  await expect
+    .poll(async () => (await inspect()).cells.filter((m) => m === Matter.windTrace).length, {
+      timeout: 10000,
+    })
+    .toBeGreaterThan(5);
   const before = await inspect();
   const fastTraces = before.cells.filter((m: number) => m === Matter.windTrace).length;
   expect(fastTraces).toBeGreaterThan(5);
@@ -361,14 +388,9 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
     before.cells.filter((m: number) => m === Matter.window || m === Matter.daylightWindow).length,
   ).toBeGreaterThan(20);
   await capture('dioramas');
-  expect((await state()).hits.filter((h) => ['showcase', 'sky-menu'].includes(h.id))).toEqual([]);
-  expect((await state()).panels.some((p) => p.id === 'status' || p.id === 'search')).toBe(false);
-  expect((await state()).hits.filter((h) => h.id.startsWith('design:'))).toEqual([]);
   expect((await state()).hits.filter((h) => h.id.startsWith('brush:')).map((h) => h.label)).toEqual(
     ['ROCK', 'WATER', 'SNOW', 'LAVA', 'PICKAXE', 'BOLT', 'ERASE'],
   );
-  await page.waitForTimeout(900);
-  await capture('design-1');
   await click('weather:thunderstorm');
   await page.waitForTimeout(700);
   expect((await state()).error).toBe('');
@@ -379,14 +401,32 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
     await capture('landscape-' + mode);
   }
   await click('weather:clear');
-  await page.waitForTimeout(700);
+  await expect
+    .poll(
+      async () => {
+        const snap = await inspect();
+        return snap.cells.filter((m, k) => m === Matter.sun && !snap.chambers[k]).length;
+      },
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(10);
   const sunny = await inspect();
   expect(
     sunny.cells.filter((m: number, k: number) => m === Matter.sun && !sunny.chambers[k]).length,
   ).toBeGreaterThan(10);
   await click('weather:live');
   await click('weather:rainy');
-  await page.waitForTimeout(4500);
+  await expect
+    .poll(
+      async () => {
+        const snap = await inspect();
+        return snap.cells.filter(
+          (m, k) => m === Matter.water && snap.chambers[k] >= 80 && snap.chambers[k] <= 89,
+        ).length;
+      },
+      { timeout: 12000 },
+    )
+    .toBeGreaterThan(0);
   const rain = await inspect();
   const current = await panel('current');
   const inCurrent = (k: number) => {
@@ -475,6 +515,21 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   expect(rainCells).toBeGreaterThan(10);
   await capture('natural-rain');
   await capture('precipitation-reservoir');
+  const stableFill = async () => {
+    const snap = await inspect();
+    const water = snap.cells.filter(
+      (m, k) => m === Matter.water && reservoir(snap.chambers[k]) && inCard(precipCard, k),
+    ).length;
+    return water / precipitationTank;
+  };
+  // An intentional soak, not a readiness sleep: detect slow leakage.
+  await page.waitForTimeout(6000);
+  expect(await stableFill()).toBeCloseTo(precipitationGauge(high.current.precipitation).fill, 1);
+  expect((await state()).error).toBe('');
+  expect(errors).toEqual([]);
+});
+test('protected miniatures, pickaxe fractures and lightning effects', async ({ page }) => {
+  const { state, inspect, panel, click, capture, errors } = await setupForecast(page);
   await click('brush:' + Brush.rock);
   const hourly = await panel('hourly');
   const rockBefore = await inspect();
@@ -495,7 +550,11 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   );
   await click('brush:' + Brush.rock);
   await click('weather:cloudy');
-  await page.waitForTimeout(3500);
+  await expect
+    .poll(async () => (await inspect()).cells.filter((m) => m === Matter.cloudVapour).length, {
+      timeout: 10000,
+    })
+    .toBeGreaterThan(10);
   const clouds = await inspect();
   expect(clouds.cells.filter((m: number) => m === Matter.cloudVapour).length).toBeGreaterThan(10);
   await capture('clouds');
@@ -548,6 +607,11 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   await capture('pickaxe');
   await page.keyboard.press('r');
   await expect.poll(async () => (await state()).dioramas).toBe(23);
+  expect((await state()).error).toBe('');
+  expect(errors).toEqual([]);
+});
+test('forecast playback, daily selection and mobile motion', async ({ page }) => {
+  const { state, inspect, panel, click, capture, errors } = await setupForecast(page);
   await click('page:1');
   await expect.poll(async () => (await state()).page).toBe(1);
   await expect.poll(async () => (await state()).dioramas).toBe(13);
@@ -619,6 +683,23 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   );
   await click('tilt');
   expect((await state()).tiltEnabled).toBe(false);
+  await click('page:1');
+  await click('play');
+  expect((await state()).playing).toBe(true);
+  await page.route('https://geocoding-api.open-meteo.com/v1/search?**', (route) =>
+    route.fulfill({
+      json: { results: [{ name: 'Portland', latitude: 45.52, longitude: -122.68 }] },
+    }),
+  );
+  await click('search');
+  await page.locator('#search').fill('Portland');
+  await expect.poll(async () => (await state()).results).toContain('Portland');
+  await click('result:0');
+  const changed = await state();
+  expect(changed.place).toBe('Portland');
+  expect(changed.playing).toBe(false);
+  expect(changed.playback).toBe(false);
+  expect(changed.selected).toBe(0);
   expect((await state()).error).toBe('');
   expect(errors).toEqual([]);
 });

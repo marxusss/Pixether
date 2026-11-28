@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import {
   modeOf,
   precipitationGauge,
+  precipitationStrength,
+  hourlyStrength,
   dailySimulation,
   forecastAt,
   sunPosition,
@@ -80,4 +82,17 @@ test('precipitation gauge dynamically scales from drizzle to exceptional rainfal
     expect(result.fill).toBeCloseTo(fill, 10);
   }
   expect(precipitationGauge(null).fill).toBe(0);
+});
+
+test('hourly amounts retain their actual interval and probability does not drive intensity', () => {
+  const f = showcaseForecast();
+  expect(forecastAt(f, 0).current.interval).toBe(3600);
+  expect(precipitationStrength(1, 0, 900)).toBeCloseTo(precipitationStrength(4, 0, 3600));
+  f.hourly.rain[0] = 0.4;
+  f.hourly.precipitation_probability[0] = 100;
+  const light = hourlyStrength(f, 0);
+  f.hourly.precipitation_probability[0] = 10;
+  expect(hourlyStrength(f, 0)).toBe(light);
+  f.hourly.rain[0] = 10;
+  expect(hourlyStrength(f, 0)).toBeGreaterThan(light);
 });

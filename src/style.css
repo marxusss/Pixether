@@ -130,3 +130,9 @@ body {
   outline: 2px solid #c9f3ff;
   outline-offset: 2px;
 }
+
+noscript p {
+  margin: 24px;
+  max-width: 560px;
+  line-height: 1.5;
+}

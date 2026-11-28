@@ -17,6 +17,7 @@ export function createInk(root: TgpuRoot) {
   function render(
     world: DOMRect,
     mask: Uint32Array,
+    owners: Uint32Array,
     commands: Glyph[],
     revision: number,
     geometryChanged: boolean,
@@ -87,7 +88,7 @@ export function createInk(root: TgpuRoot) {
           const cell = native
             ? y * WIDTH + x
             : Math.floor(y / INK_SCALE) * WIDTH + Math.floor(x / INK_SCALE);
-          if (!mask[cell]) continue;
+          if (!mask[cell] || owners[cell] !== g.owner) continue;
           if (native) {
             cells[cell] = g.accent ? 3 : 2;
             continue;

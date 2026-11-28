@@ -10,7 +10,6 @@ import {
   WIDTH,
   HEIGHT,
   Kind,
-  lifeOf,
   Matter,
   MATERIALS,
   matterOf,
@@ -19,7 +18,7 @@ import {
 } from './cells.ts';
 import { INK_SCALE, type Ink } from './ink.ts';
 import type { Densities } from './densities.ts';
-import { glowOf, type Light } from './light.ts';
+import type { Light } from './light.ts';
 
 /** Blue-violet ambient light outside the radiance field. */
 const AMBIENT = d.vec3f(0.03, 0.028, 0.06);
@@ -36,9 +35,6 @@ const RIM_FALLOFF = 0.45;
 const EDGE = 1.35;
 const STONE_STEPS = 4;
 const OBSIDIAN_GLINT = { shade: 0.86, gain: 1.6 };
-/** Crystal brightness at base and tip, and outline highlight strength. */
-const CRYSTAL_SHADE = { base: 0.35, tip: 1.2, outline: 1.3 };
-/** Ambient grain colour and lighting desaturation strength. */
 const GRAINS = { ambient: d.vec3f(0.07, 0.055, 0.04), wash: 0.4 };
 /** How much more light grains catch while they fall through the air, spread out. */
 const FALLING_GRAINS = 1.3;
@@ -65,7 +61,6 @@ const DROP = 0.38;
 const VAPOUR = {
   full: 0.32,
   steam: 0.85,
-  smoke: 0.55,
   light: 3.2,
   peak: 3,
   ambient: 0.6,
@@ -74,7 +69,6 @@ const VAPOUR = {
 const albedoOf = (matter: number) =>
   d.vec3f(...(MATERIALS[matter].albedo as [number, number, number]));
 const STEAM = albedoOf(Matter.steam);
-const SMOKE = albedoOf(Matter.smoke);
 const WATER_TINT = albedoOf(Matter.water);
 
 /** Density for a full falling ribbon, and water and lava streak speeds in cells per second. */
@@ -130,12 +124,8 @@ const wallAt = (p: d.v2f) => {
 };
 
 /** Material-specific grain shade. */
-const grainOf = (matter: number, shade: number, at: d.v2i) => {
+const grainOf = (matter: number, shade: number) => {
   'use gpu';
-  if (matter === Matter.wood) {
-    const seam = d.f32((at.x * 3 + at.y * 5) % 7 === 0) * 0.25;
-    return 0.75 + shade * 0.35 - seam;
-  }
   if (matter === Matter.sand) return 0.55 + shade * 0.8;
   return 0.8 + shade * 0.4;
 };
@@ -257,24 +247,8 @@ export function createDrawing(options: {
     if (matterOf(cell) !== Matter.sand && grains <= covered) {
       return std.mix(back, sand * 0.5, full * SAND_FALL.dust);
     }
-    const grain = grainOf(d.u32(Matter.sand), shadeOf(cell), at);
+    const grain = grainOf(d.u32(Matter.sand), shadeOf(cell));
     return sand * (1 + std.abs(grains) * SAND_FALL.glint) * grain;
-  };
-
-  /** A crystal, brighter towards its tip and along its outline. */
-  const crystalColor = (cell: number, at: d.v2i, glow: d.v3f) => {
-    'use gpu';
-    const along = d.f32(lifeOf(cell)) / 255;
-    let bright = shadeOf(cell) * std.mix(CRYSTAL_SHADE.base, CRYSTAL_SHADE.tip, along);
-    if (
-      cells.matterAt(at + d.vec2i(1, 0)) !== Matter.crystal ||
-      cells.matterAt(at + d.vec2i(-1, 0)) !== Matter.crystal ||
-      cells.matterAt(at + d.vec2i(0, 1)) !== Matter.crystal ||
-      cells.matterAt(at + d.vec2i(0, -1)) !== Matter.crystal
-    ) {
-      bright = std.max(bright, CRYSTAL_SHADE.outline * (0.5 + along * 0.6));
-    }
-    return glow * bright * light.shineAt(at);
   };
 
   /** Water seen through to the far wall, darker in depth and foaming where it is open. */
@@ -303,8 +277,8 @@ export function createDrawing(options: {
     return std.mix(color, foamIn(WATER.foam, air), froth * 0.7);
   };
 
-  /** Rock, wood, grains and other solids lit at their faces. Loose grains also catch light in air. */
-  const solidColor = (cell: number, at: d.v2i, glow: d.v3f) => {
+  /** Rock, grains and other solids lit at their faces. Loose grains also catch light in air. */
+  const solidColor = (cell: number, at: d.v2i) => {
     'use gpu';
     const matter = matterOf(cell);
     const traits = cells.traitsOf(cell);
@@ -335,21 +309,6 @@ export function createDrawing(options: {
       return d.vec3f(0.27, 0.38, 0.49) + std.min(face * 0.12, d.vec3f(0.2));
     if (matter === Matter.sun) return d.vec3f(4.2, 2.65, 0.85);
     if (matter === Matter.dew) {
-      if (zone === 10) {
-        // A pixelated water sample, not a solid progress bar. The calibrated
-        // horizontal fill remains fixed at the measured relative humidity.
-        const packed = climateAt(at);
-        const uv = d.vec2f(d.f32((packed >>> 16) & 255), d.f32((packed >>> 8) & 255));
-        const ripples = perlin2d.sample(uv * d.vec2f(0.17, 0.3) + d.vec2f(seconds.$ * 0.12, 0));
-        const speck = perlin2d.sample(uv * 0.63);
-        return (
-          std.mix(
-            d.vec3f(0.035, 0.23, 0.32),
-            d.vec3f(0.22, 0.68, 0.75),
-            std.saturate(0.5 + ripples * 0.7 + speck * 0.22),
-          ) + std.min(face * 0.07, d.vec3f(0.09))
-        );
-      }
       return d.vec3f(0.24, 0.74, 0.66) + std.min(face * 0.14, d.vec3f(0.18));
     }
     if (matter === Matter.shard)
@@ -381,12 +340,11 @@ export function createDrawing(options: {
       face = std.mix(face, d.vec3f(tone.luminance(face)), GRAINS.wash);
       ambient = d.vec3f(GRAINS.ambient);
     }
-    let texture = grainOf(matter, shade, at);
-    if (traits.kind === Kind.fixed && matter !== Matter.wood && matter !== Matter.burning) {
+    let texture = grainOf(matter, shade);
+    if (traits.kind === Kind.fixed) {
       texture = stoneAt(d.vec2f(at) + 0.5, shade);
     }
     let color = traits.albedo * texture * (ambient + face);
-    if (matter === Matter.burning) color += glow;
     if (matter === Matter.obsidian && shade > OBSIDIAN_GLINT.shade) {
       color += face * OBSIDIAN_GLINT.gain * traits.albedo * 4;
     }
@@ -558,21 +516,17 @@ export function createDrawing(options: {
   /** The cave at a cell under its vapour: a falling stream, or the cell's own matter. */
   const caveColor = (cell: number, at: d.v2i, pixel: d.v2f) => {
     'use gpu';
-    const center = d.vec2f(at) + 0.5;
     const air = light.lightAt(at);
     const traits = cells.traitsOf(cell);
     const back = backdrop(at, pixel);
-    const glow = glowOf(traits.glow, cell, center, seconds.$);
+    const glow = traits.glow;
     const streams = densities.streamsAt(at);
     const ribbon = ribbonOf(at, traits.kind, streams);
     if (ribbon !== Matter.empty) return fallColor(ribbon, cell, at, back, streams);
 
     switch (matterOf(cell)) {
       case Matter.lava:
-        return lavaAt(center, seconds.$) * (1 + streams.y);
-      case Matter.crystal:
-        return crystalColor(cell, at, glow);
-      case Matter.fire:
+        return lavaAt(d.vec2f(at) + 0.5, seconds.$) * (1 + streams.y);
       case Matter.lightning:
         return back + glow;
       case Matter.windTrace:
@@ -587,10 +541,10 @@ export function createDrawing(options: {
       (matterOf(cell) === Matter.inlay && (climateAt(at) & 255) !== 0)
     )
       return back;
-    return solidColor(cell, at, glow);
+    return solidColor(cell, at);
   };
 
-  /** Steam and smoke over `color`, thinner over solids and grains. */
+  /** Steam over `color`, thinner over solids and grains. */
   const veiled = (color: d.v3f, pixel: d.v2f, kind: number) => {
     'use gpu';
     const mist = densities.vapourAt(pixel);
@@ -600,7 +554,6 @@ export function createDrawing(options: {
     let veil = d.f32(1);
     if (kind === Kind.fixed || kind === Kind.powder) veil = VAPOUR.solids;
     const steam = std.smoothstep(0, VAPOUR.full, mist.x) * VAPOUR.steam * veil;
-    const smoke = std.smoothstep(0, VAPOUR.full, mist.y) * VAPOUR.smoke * veil;
     const zone = climateAt(d.vec2i(std.floor(pixel))) & 255;
     let cloudLight = STEAM * (AMBIENT * VAPOUR.ambient + glowing);
     if (zone === 3 || zone === 4 || zone === 5 || zone === 7) {
@@ -615,8 +568,7 @@ export function createDrawing(options: {
     if (zone === 6) cloudLight = d.vec3f(0.45, 0.52, 0.55) + std.min(glowing * 0.08, d.vec3f(0.08));
     if ((climateAt(d.vec2i(std.floor(pixel))) & (1 << 26)) !== 0 && zone >= 2 && zone <= 7)
       cloudLight = cloudLight * d.vec3f(0.2, 0.29, 0.48) + std.min(glowing * 0.08, d.vec3f(0.08));
-    const steamy = std.mix(color, cloudLight, steam);
-    return std.mix(steamy, SMOKE * (AMBIENT + lit), smoke);
+    return std.mix(color, cloudLight, steam);
   };
 
   const pixelOf = (corner: d.Infer<typeof passes.fullScreen.Vertex>) => {

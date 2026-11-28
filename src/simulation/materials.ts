@@ -9,6 +9,7 @@ export const Matter = {
   water: 3,
   lava: 4,
   obsidian: 5,
+  // Retired upstream material IDs are reserved so packed-cell IDs stay stable.
   wood: 6,
   burning: 7,
   fire: 8,

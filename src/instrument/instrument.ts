@@ -393,6 +393,9 @@ export function createInstrument() {
       place = p;
       forecast = null;
       playback = false;
+      playing = false;
+      selected = 0;
+      playElapsed = 0;
       dayHour = null;
       notice = '';
       rebuild();
@@ -453,19 +456,6 @@ export function createInstrument() {
       query = '';
       results = [];
       rebuild();
-    },
-    choose(i: number) {
-      const p = results[i];
-      if (p) {
-        place = p;
-        forecast = null;
-        notice = '';
-        searching = false;
-        query = '';
-        results = [];
-        rebuild();
-      }
-      return p;
     },
     action(id: string) {
       if (id === 'cancel-brush') {

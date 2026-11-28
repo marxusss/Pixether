@@ -112,3 +112,17 @@ test('graphics device loss leaves the text forecast usable', async ({ page }) =>
   await expect(page.locator('#graphics-retry')).toBeVisible();
   await expect(page.locator('#text-current')).toContainText('Rain');
 });
+
+test('disabled JavaScript shows an explicit requirement instead of a stalled forecast', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto('http://127.0.0.1:4173/');
+    await expect(page.locator('body noscript p')).toBeVisible();
+    await expect(page.locator('#world')).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});

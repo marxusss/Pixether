@@ -10,6 +10,7 @@ const raster = (d: Diorama) =>
     new Uint32Array(WIDTH * HEIGHT),
   );
 const base: Diorama = {
+  owner: 1,
   x: 320,
   y: 320,
   w: 280,
@@ -85,4 +86,13 @@ test('dry current weather includes evergreen foreground on the right without ext
     }
   expect(trees).toBeGreaterThan(20);
   expect(buildings).toBe(0);
+});
+
+test('dioramas cannot carve another card even if their bounds overlap', () => {
+  const owners = new Uint32Array(WIDTH * HEIGHT).fill(2);
+  const mask = new Uint32Array(WIDTH * HEIGHT).fill(1);
+  const climate = new Uint32Array(WIDTH * HEIGHT);
+  const field = carveDioramas(mask, rect, [base], climate, owners);
+  expect(field.some(Boolean)).toBe(false);
+  expect(mask.every((v) => v === 1)).toBe(true);
 });

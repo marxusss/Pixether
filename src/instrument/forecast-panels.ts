@@ -1,4 +1,11 @@
-import { description, sunPosition, type Forecast } from '../weather/forecast.ts';
+import {
+  description,
+  sunPosition,
+  precipitationStrength,
+  hourlyStrength,
+  dailyStrength,
+  type Forecast,
+} from '../weather/forecast.ts';
 import type { createDrawingCommands } from './drawing-commands.ts';
 import type { Panel } from './types.ts';
 
@@ -57,7 +64,7 @@ export function renderHourly(p: Panel, w: number, hh: number, ctx: Context) {
       fc.weather_code ?? 3,
       !!Number(fc.is_day),
       'current',
-      Math.min(1, Math.max(0, Number(fc.rain ?? 0) * 0.12, Number(fc.snowfall ?? 0) * 0.3)),
+      precipitationStrength(fc.rain, fc.snowfall, fc.interval),
       0,
       0,
       sunPosition(forecast, String(fc.time)),
@@ -161,7 +168,7 @@ export function renderHourly(p: Panel, w: number, hh: number, ctx: Context) {
         h.weather_code[a] ?? 3,
         h.is_day[a] === 1,
         'weather',
-        Math.max(0.1, Number(h.precipitation_probability[a] ?? 0) / 100),
+        hourlyStrength(forecast!, a),
         0,
         terrainFor(String(h.time[a]).slice(0, 10), j),
         sunPosition(forecast, String(h.time[a])),
@@ -206,7 +213,7 @@ export function renderHourly(p: Panel, w: number, hh: number, ctx: Context) {
         h.weather_code[k] ?? 3,
         h.is_day[k] === 1,
         'weather',
-        Math.max(0.1, Number(h.precipitation_probability[k] ?? 50) / 100),
+        hourlyStrength(forecast!, k),
         0,
         terrainFor(String(h.time[k]).slice(0, 10), j),
         sunPosition(forecast, String(h.time[k])),
@@ -299,7 +306,7 @@ export function renderDaily(p: Panel, w: number, hh: number, ctx: Context) {
         h!.weather_code[k] ?? 3,
         h!.is_day[k] === 1,
         'weather',
-        Math.max(0.1, Number(h!.precipitation_probability[k] ?? 0) / 100),
+        hourlyStrength(forecast!, k),
         0,
         terrainFor(date, n),
         sunPosition(forecast, time),
@@ -384,7 +391,7 @@ export function renderDaily(p: Panel, w: number, hh: number, ctx: Context) {
       d.weather_code[j] ?? 3,
       true,
       'weather',
-      Math.max(0.1, Number(d.precipitation_probability_max[j] ?? 50) / 100),
+      dailyStrength(forecast!, j),
       0,
       terrainFor(String(d.time[j]).slice(0, 7), j),
       sunPosition(forecast, d.time[j] + 'T12:00'),

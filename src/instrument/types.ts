@@ -1,6 +1,7 @@
 import type Matter from 'matter-js';
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Glyph = {
+  owner: number;
   text?: string;
   x: number;
   y: number;

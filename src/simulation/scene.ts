@@ -4,7 +4,6 @@
 import {
   cameras,
   clock,
-  counters,
   passes,
   pipelines,
   targets,
@@ -26,7 +25,6 @@ const STEP_SECONDS = 1 / 150;
 const FIELD_HZ = 30;
 /** Field updates after an edit, so light reflected off the walls settles. */
 const SETTLE_UPDATES = 12;
-const COUNTERS_HZ = 4;
 
 /** Render pixels per cell. Higher resolution lets vapour move smoothly over discrete cells. */
 const PICTURE_SCALE = 2;
@@ -48,7 +46,6 @@ const reinhard = (color: d.v3f) => {
 
 /** Sand, water, lava, wood and crystal stepped cell by cell, lit through a radiance field. */
 export async function createScene(root: TgpuRoot, surface: Surface, weather: WeatherInputs) {
-  const counts = counters.create(root, ['cooled', 'burnt'], { hz: COUNTERS_HZ });
   const cells = createCells(root);
   const cave = createWeatherCave(root, cells, weather);
 
@@ -65,10 +62,9 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
     camera: view,
     step: STEP_SECONDS,
     cells,
-    counts,
   });
 
-  const rules = createRules(root, { cells, counts, spark });
+  const rules = createRules(root, { cells, spark });
 
   const glows = targets.create(root, FIELD, { emission: SAMPLED });
   const emission = passes
@@ -81,7 +77,6 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
     cells,
     densities,
     embers: glows.textures.emission,
-    seconds,
     bounce: true,
     atmosphere,
   });
@@ -159,7 +154,6 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
       fit();
 
       if (restarting) {
-        counts.clear(frame);
         embers.clear(frame);
         restarting = false;
         settle();
@@ -181,7 +175,6 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
       cells.shape(compute);
       densities.measure(compute);
       compute.end();
-      counts.capture(frame);
 
       const due = cadence.due(frame.dt);
       if (settling > 0 || due) {
@@ -202,18 +195,7 @@ export async function createScene(root: TgpuRoot, surface: Surface, weather: Wea
     },
 
     destroy() {
-      for (const made of [
-        counts,
-        cells,
-        cave,
-        embers,
-        rules,
-        glows,
-        densities,
-        light,
-        screen,
-        glow,
-      ]) {
+      for (const made of [cells, cave, embers, rules, glows, densities, light, screen, glow]) {
         made.destroy();
       }
       seconds.buffer.destroy();
