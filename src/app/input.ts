@@ -1,6 +1,5 @@
 import type { BrushStroke } from '../simulation/brush.ts';
-import type { createInstrument } from '../instrument/instrument.ts';
-type Instrument = ReturnType<typeof createInstrument>;
+import type { Instrument } from '../instrument/instrument.ts';
 import type { createWeatherController } from './weather-controller.ts';
 import { createTiltController } from './tilt.ts';
 
@@ -10,14 +9,14 @@ let brushLast:[number,number]|null=null,activePointer:number|null=null;
 let press:{id:string;x:number;y:number}|null=null;
 let strike:[number,number]|null=null,lastStrike=0;
 const pending:BrushStroke[]=[];
-const queue=(from:[number,number],to:[number,number])=>{if(ui.brush>=0&&pending.length<64)pending.push({from,to,matter:ui.brush,radius:ui.brush===0?24:ui.brush===21?24:12})};
+const queue=(from:[number,number],to:[number,number])=>{if(ui.brush>=0&&pending.length<64)pending.push({from,to,matter:ui.brush,radius:ui.brush===0||ui.brush===21?24:12})};
 function activate(id:string){
   if(id==='search'){weather.openSearch();return}
   if(id==='close-search'){weather.closeSearch();return}
   if(id==='tilt'){void toggleTilt();return}
   if(id==='search-prev'||id==='search-next'){ui.cycle(id==='search-next'?1:-1);weather.focus();return}
   if(id.startsWith('result:')){weather.choose(Number(id.slice(7)));return}
-  const action=ui.action(id);if(action==='location'){weather.closeSearch();weather.refresh();invalidate()}if(action==='weather'||action==='reset'||action==='page')invalidate();
+  const action=ui.action(id);if(action==='weather'||action==='reset'||action==='page')invalidate();
 }
 function strikeAt(x:number,y:number,direction?:number){
   lastStrike=performance.now();

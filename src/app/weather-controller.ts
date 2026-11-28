@@ -1,5 +1,4 @@
-import type { createInstrument } from '../instrument/instrument.ts';
-type Instrument = ReturnType<typeof createInstrument>;
+import type { Instrument } from '../instrument/instrument.ts';
 import {cachedForecast,FORECAST_REFRESH_MS} from '../weather/cache.ts';
 import {searchPlaces} from '../weather/forecast.ts';
 

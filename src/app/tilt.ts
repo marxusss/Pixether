@@ -1,5 +1,4 @@
-import type { createInstrument } from '../instrument/instrument.ts';
-type Instrument = ReturnType<typeof createInstrument>;
+import type { Instrument } from '../instrument/instrument.ts';
 
 export function createTiltController(ui:Instrument){
 // The browser owns permission for location and motion sensors.

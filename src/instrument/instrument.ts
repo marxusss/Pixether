@@ -8,10 +8,6 @@ import type {Diorama} from '../simulation/dioramas.ts';
 import type {Polygon} from '../simulation/cave.ts';
 import {conditions,description,seattle,sunPosition,forecastAt,type Forecast,type Mode,type Place} from '../weather/forecast.ts';
 const {Bodies,Body,Query,Engine,Composite}=Matter;
-type Rect={x:number;y:number;w:number;h:number};
-export type Glyph={text?:string;x:number;y:number;size:number;weight:number;angle:number;align:CanvasTextAlign;width?:number;height?:number;accent?:boolean;native?:boolean};
-type Panel={id:string;rect:Rect;tone:number;body:Matter.Body;movable:boolean;outline:{x:number;y:number}[];chips:{x:number;y:number;r:number;a:number}[]};
-type Hit={id:string;rect:Rect;label:string;angle?:number};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export function createInstrument(){
   let forecast:Forecast|null=null,place:Place=seattle,preview:Mode|null=null,night=false,fahrenheit=true,mph=true,notice='',query='',searchStatus='',searching=false,results:Place[]=[],resultIndex=0,brush=-1,page=0,locked=false,selected=0,playing=false,playElapsed=0,playback=false,tiltEnabled=false,tiltX=0,tiltY=0;
@@ -42,7 +38,7 @@ export function createInstrument(){
     ({glyphs,hits,dioramas}=commands);
     revision++;
   }
-  function hit(x:number,y:number){return hits.findLast(h=>{const r=h.rect,dx=x-r.x-r.w/2,dy=y-r.y-r.h/2,a=h.angle??0,c=Math.cos(a),s=Math.sin(a);return Math.abs(dx*c+dy*s)<=r.w/2&&Math.abs(-dx*s+dy*c)<=r.h/2})}
+  function hit(x:number,y:number){for(let i=hits.length-1;i>=0;i--){const h=hits[i],r=h.rect,dx=x-r.x-r.w/2,dy=y-r.y-r.h/2,a=h.angle??0,c=Math.cos(a),s=Math.sin(a);if(Math.abs(dx*c+dy*s)<=r.w/2&&Math.abs(-dx*s+dy*c)<=r.h/2)return h;}return undefined;}
   function solidAt(x:number,y:number){return panels.some(p=>Query.point([p.body],{x,y}).length>0)}
   function start(x:number,y:number){
     const p=panels.find(p=>p.movable&&Query.point([p.body],{x,y}).length);
@@ -153,3 +149,5 @@ export function createInstrument(){
     action(id:string){if(id==='cancel-brush'){brush=-1;rebuild()}if(id==='lock'){locked=!locked;stop();for(const p of dynamic()){Body.setVelocity(p.body,{x:0,y:0});Body.setAngularVelocity(p.body,0)}rebuild()}if(id==='reset'){layout();return 'reset'}if(id==='unit'){fahrenheit=!fahrenheit;rebuild()}if(id==='wind-unit'){mph=!mph;rebuild()}if(id.startsWith('page:')){page=Number(id.slice(5));selected=0;playing=false;playback=false;brush=-1;layout();return 'page'}if(id.startsWith('hour:')||id.startsWith('day:')){const next=id.startsWith('hour:')?1:2;selected=Number(id.split(':')[1]);playing=false;playback=next===1;brush=-1;if(page!==next){page=next;layout();return 'page'}rebuild();return 'weather'}if(id==='play'){playing=!playing;if(playing&&selected>=11)selected=0;playback=true;playElapsed=0;rebuild();return 'weather'}if(id==='live'){playing=false;playback=false;selected=0;rebuild();return 'weather'}if(id==='hour-next'||id==='hour-prev'){selected=clamp(selected+(id==='hour-next'?1:-1),0,11);playing=false;playback=true;rebuild();return 'weather'}if(id.startsWith('brush:')){const next=Number(id.slice(6));brush=brush===next?-1:next;rebuild()}return ''}
   };
 }
+
+export type Instrument = ReturnType<typeof createInstrument>;

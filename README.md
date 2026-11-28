@@ -17,8 +17,9 @@ Tests use Microsoft Edge with a WebGPU-capable GPU. Production hosting must use 
 
 ## Source structure
 
-- `src/main.ts` — browser lifecycle and input wiring
-- `src/instrument/` — interactive forecast panels, layout and physics
+- `src/main.ts` — application bootstrap
+- `src/app/` — browser inputs, location search, refresh scheduling and tilt
+- `src/instrument/` — panel state, layout, drawing commands, forecast presentation and collision geometry
 - `src/simulation/` — GPU materials, lighting, rendering and scene integration
 - `src/weather/` — forecast API, conversions and caching
 - `tests/` — browser GPU and weather cache tests
