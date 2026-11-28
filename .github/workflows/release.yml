@@ -33,18 +33,7 @@ jobs:
         run: npm run test:unit
       - run: npm run build
       - name: Package matching source and website
-        run: |
-          test -f dist/LICENSE.txt
-          test -f dist/NOTICE.txt
-          test -f dist/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt
-          test -f dist/THIRD_PARTY_LICENSES/dependencies.md
-          git archive --format=zip --output=PixetherSource.zip HEAD
-          cp PixetherSource.zip dist/PixetherSource.zip
-          sed -i 's|href="https://github.com/marxusss/Pixether"|href="./PixetherSource.zip"|' dist/index.html
-          grep -q 'href="./PixetherSource.zip"' dist/index.html
-          printf '\nMatching source archive: PixetherSource.zip (included with this website).\n' >> dist/NOTICE.txt
-          (cd dist && zip -qr ../Pixether.zip .)
-          sha256sum Pixether.zip PixetherSource.zip > SHA256SUMS.txt
+        run: bash scripts/package-release.sh
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
