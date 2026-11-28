@@ -305,8 +305,10 @@ export function createInstrument() {
           Body.setAngle(v.p.body, v.a);
           Body.setVelocity(v.p.body, { x: 0, y: 0 });
           Body.setAngularVelocity(v.p.body, 0);
-          v.p.body.positionImpulse.x = 0;
-          v.p.body.positionImpulse.y = 0;
+          // Matter's collision resolver keeps a warm-start impulse on each body.
+          const body = v.p.body as Matter.Body & { positionImpulse: Matter.Vector };
+          body.positionImpulse.x = 0;
+          body.positionImpulse.y = 0;
         }
       } else {
         maxPenetration = Math.max(maxPenetration, penetration);
@@ -493,6 +495,7 @@ export function createInstrument() {
     setPlace(p: Place) {
       place = p;
       forecast = null;
+      notice = '';
       rebuild();
     },
     tilt(x: number, y: number) {
@@ -557,6 +560,7 @@ export function createInstrument() {
       if (p) {
         place = p;
         forecast = null;
+        notice = '';
         searching = false;
         query = '';
         results = [];

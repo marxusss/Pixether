@@ -5,7 +5,6 @@ import { d, std, tgpu, type TgpuCommandEncoder, type TgpuRoot } from 'typegpu';
 import {
   cellOf,
   FLOW_BIT,
-  crystalOf,
   drainOf,
   gridKernel,
   GROUPS,
@@ -23,7 +22,7 @@ import {
 import { carveDioramas, type Diorama } from './dioramas.ts';
 import { createInk } from './ink.ts';
 import { createBrush, type BrushStroke } from './brush.ts';
-import type { Glyph } from '../instrument/instrument.ts';
+import type { Glyph } from '../instrument/types.ts';
 import type { Conditions } from '../weather/forecast.ts';
 
 export type Polygon = readonly { x: number; y: number }[] & {
@@ -459,7 +458,10 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
       'use gpu';
       const head = std.atomicLoad(state.$[0]);
       const tail = std.atomicLoad(state.$[1]);
-      const n = std.min(std.atomicLoad(state.$[2]), std.min(tail - head, d.u32(CAPACITY)));
+      const available = std.min(tail - head, d.u32(CAPACITY));
+      const n = std.min(std.atomicLoad(state.$[2]), available);
+      // Rejected reservations did not write cells. Do not leave their slots in the queue.
+      if (tail - head > CAPACITY) std.atomicStore(state.$[1], head + available);
       std.atomicStore(state.$[0], head + n);
       std.atomicAdd(state.$[4], n);
       std.atomicStore(state.$[2], 0);

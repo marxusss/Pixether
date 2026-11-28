@@ -1,12 +1,5 @@
-import type { Forecast, Place } from '../../src/weather/forecast.ts';
+import type { Forecast } from '../../src/weather/forecast.ts';
 /** Explicitly fictional fixture: all weather types without a network dependency. */
-export const showcase: Place = {
-  name: 'Weather Lab',
-  latitude: 0,
-  longitude: 0,
-  admin1: 'SIMULATED FORECAST',
-  country: '',
-};
 export function showcaseForecast(): Forecast {
   const codes = [63, 0, 2, 51, 73, 45, 95, 3, 65, 75, 0, 48];
   const temp = [16, 21, 19, 14, -2, 8, 12, 15, 13, -5, 20, 6];

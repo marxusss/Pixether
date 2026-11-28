@@ -7,12 +7,14 @@
     "skipLibCheck": true,
     "types": [
       "@webgpu/types",
-      "vite/client"
+      "vite/client",
+      "node"
     ],
     "lib": [
       "ES2022",
       "DOM",
-      "DOM.Iterable"
+      "DOM.Iterable",
+      "ESNext.Disposable"
     ],
     "allowImportingTsExtensions": true,
     "noEmit": true

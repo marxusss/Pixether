@@ -9,6 +9,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
 const search = document.querySelector<HTMLInputElement>('#search')!;
 const error = document.querySelector<HTMLOutputElement>('#error')!;
 const ui = createInstrument();
+let ready = false;
 let epoch = 0,
   hold = false,
   frames = 0,
@@ -17,6 +18,7 @@ const invalidate = () => {
   epoch++;
 };
 const showGraphicsError = (e: unknown) => {
+  canvas.setAttribute('aria-busy', 'false');
   error.hidden = false;
   error.value =
     'Pixether requires a browser and device with working WebGPU support. Try updating your browser or enabling hardware acceleration.';
@@ -87,8 +89,14 @@ web.host(
       };
     },
     onFrame() {
-      if (!frames) start = performance.now();
-      frames++;
+      if (!ready) {
+        ready = true;
+        canvas.setAttribute('aria-busy', 'false');
+      }
+      if (import.meta.env.DEV) {
+        if (!frames) start = performance.now();
+        frames++;
+      }
     },
   },
 );

@@ -1,7 +1,7 @@
 // Scene-native, integer-sized bitmap glyphs. No Canvas text, antialiasing, or DOM rasterization.
 import { d, type TgpuRoot } from 'typegpu';
 import { WIDTH, HEIGHT } from './cells.ts';
-import type { Glyph } from '../instrument/instrument.ts';
+import type { Glyph } from '../instrument/types.ts';
 import { glyph } from './bitmap-font.ts';
 export const INK_SCALE = 2;
 const W = WIDTH * INK_SCALE,
@@ -36,6 +36,7 @@ export function createInk(root: TgpuRoot) {
         cy = Math.round((g.y - world.top) * ratio);
       const c = Math.cos(g.angle),
         s = Math.sin(g.angle);
+      if (g.text === '') continue;
       const characters =
         g.text === undefined
           ? []

@@ -9,7 +9,10 @@
     "test": "playwright test",
     "postinstall": "node scripts/patch-typegpu.mjs",
     "format": "prettier --write src tests scripts index.html vite.config.ts playwright.config.ts",
-    "format:check": "prettier --check src tests scripts index.html vite.config.ts playwright.config.ts"
+    "format:check": "prettier --check src tests scripts index.html vite.config.ts playwright.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "playwright test tests/weather.spec.ts",
+    "test:browser": "playwright test tests/pixether-gpu.spec.ts tests/weather-refresh.spec.ts"
   },
   "dependencies": {
     "@typegpu/kit": "0.1.0",
@@ -18,20 +21,17 @@
     "@typegpu/color": "0.12.2",
     "typegpu": "0.12.11",
     "matter-js": "0.20.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
     "@typegpu/sdf": "0.12.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
     "@types/matter-js": "^0.19.8",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
     "@webgpu/types": "^0.1.60",
-    "typescript": "^5.9.0",
+    "typescript": "npm:tsover@6.0.2",
     "vite": "^7.1.0",
     "unplugin-typegpu": "0.12.8",
-    "prettier": "3.6.2"
+    "prettier": "3.6.2",
+    "@types/node": "^22.0.0"
   },
   "version": "0.1.0"
 }

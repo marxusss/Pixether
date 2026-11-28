@@ -1,6 +1,7 @@
 // Forecast chambers are cavities in the original cell field, not secondary renderers.
 import { WIDTH, HEIGHT } from './cells.ts';
 import type { Mode } from '../weather/forecast.ts';
+export type DioramaKind = 'weather' | 'current' | 'wind' | 'humidity' | 'precip';
 export type Diorama = {
   x: number;
   y: number;
@@ -9,7 +10,7 @@ export type Diorama = {
   angle: number;
   mode: Mode;
   day: boolean;
-  kind: string;
+  kind: DioramaKind;
   strength: number;
   direction?: number;
   terrain?: number;
@@ -17,18 +18,6 @@ export type Diorama = {
   sunX?: number;
   sunY?: number;
   solar?: number;
-};
-export const Chamber = {
-  air: 1,
-  rain: 2,
-  snow: 3,
-  fog: 4,
-  cloud: 5,
-  drain: 6,
-  sun: 7,
-  city: 8,
-  sign: 9,
-  moon: 10,
 };
 export function carveDioramas(
   mask: Uint32Array,

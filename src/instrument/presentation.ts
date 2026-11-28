@@ -7,7 +7,7 @@ import {
   type Mode,
   type Place,
 } from '../weather/forecast.ts';
-import { createDrawingCommands, brushIds, brushNames } from './drawing-commands.ts';
+import { createDrawingCommands, brushTools } from './drawing-commands.ts';
 import type { Panel } from './types.ts';
 
 export type PresentationState = {
@@ -528,9 +528,9 @@ export function renderPanels(
           text(
             p,
             'SUN ' +
-              String(d.sunrise?.[j] ?? '—').slice(11, 16) +
+              (d.sunrise[j]?.slice(11, 16) ?? '—') +
               ' / ' +
-              String(d.sunset?.[j] ?? '—').slice(11, 16),
+              (d.sunset[j]?.slice(11, 16) ?? '—'),
             18,
             showH + 27,
             mobile ? 9 : 12,
@@ -636,14 +636,16 @@ export function renderPanels(
           factor = mph ? 0.621371 : 1;
         const wind = Math.sin(((dir + 180) * Math.PI) / 180) * Math.min(1, speed / 90);
         const direction =
-          ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(dir / 45) % 8] ?? '—';
+          c?.wind_direction_10m == null
+            ? '—'
+            : (['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(dir / 45) % 8] ?? '—');
         mini(p, 9, 9, w - 18, hh - 18, 63, true, 'wind', wind, dir);
         text(p, 'WIND', 17, 19, 12, 650, 'left', true);
-        text(p, num(c ? speed * factor : null), 17, hh * 0.43, 26, 700);
+        text(p, num(c?.wind_speed_10m == null ? null : speed * factor), 17, hh * 0.43, 26, 700);
         text(p, mph ? 'mph' : 'km/h', 17, hh * 0.64, 10, 500);
         text(
           p,
-          'GUST ' + num(c ? Number(c.wind_gusts_10m) * factor : null),
+          'GUST ' + num(c?.wind_gusts_10m == null ? null : c.wind_gusts_10m * factor),
           17,
           hh - 15,
           mobile ? 8 : 10,
@@ -677,7 +679,14 @@ export function renderPanels(
         const amount = Math.max(0, Number(c?.precipitation ?? 0));
         mini(p, 9, 9, w - 18, hh - 18, 63, true, 'precip', Math.min(1, amount / 10));
         text(p, w < 200 ? 'RAIN' : 'PRECIPITATION', 17, 19, 12, 650, 'left', true);
-        text(p, (c ? amount.toFixed(1) : '—') + ' mm', 17, hh * 0.49, mobile ? 20 : 25, 700);
+        text(
+          p,
+          (c?.precipitation == null ? '—' : amount.toFixed(1)) + ' mm',
+          17,
+          hh * 0.49,
+          mobile ? 20 : 25,
+          700,
+        );
         text(p, '0-10 MM', w * 0.54, hh - 13, 10, 650, 'center', true);
         text(p, 'CHANCE', w - 17, hh * 0.36, 11, 600, 'right', true);
         text(
@@ -704,30 +713,21 @@ export function renderPanels(
         );
         if (mobile) {
           const bw = (w - 16) / 4;
-          brushNames
+          brushTools
             .slice(0, 4)
-            .forEach((v, j) =>
-              button(p, 'brush:' + brushIds[j], v, 8 + j * bw, 19, bw, 29, brush === brushIds[j]),
+            .forEach((tool, j) =>
+              button(p, 'brush:' + tool.id, tool.label, 8 + j * bw, 19, bw, 29, brush === tool.id),
             );
           const tw = (w - 16) / 3;
-          brushNames
+          brushTools
             .slice(4)
-            .forEach((v, j) =>
-              button(
-                p,
-                'brush:' + brushIds[j + 4],
-                v,
-                8 + j * tw,
-                50,
-                tw,
-                30,
-                brush === brushIds[j + 4],
-              ),
+            .forEach((tool, j) =>
+              button(p, 'brush:' + tool.id, tool.label, 8 + j * tw, 50, tw, 30, brush === tool.id),
             );
         } else {
-          const bw = (w - 16) / 7;
-          brushNames.forEach((v, j) =>
-            button(p, 'brush:' + brushIds[j], v, 8 + j * bw, 20, bw, 49, brush === brushIds[j]),
+          const bw = (w - 16) / brushTools.length;
+          brushTools.forEach((tool, j) =>
+            button(p, 'brush:' + tool.id, tool.label, 8 + j * bw, 20, bw, 49, brush === tool.id),
           );
         }
         break;

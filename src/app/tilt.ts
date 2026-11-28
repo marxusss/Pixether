@@ -9,7 +9,9 @@ export function createTiltController(ui: Instrument) {
     ui.tilt((e.gamma - orientationOrigin.gamma) / 28, (e.beta - orientationOrigin.beta) / 28);
   }
   let motion = false;
+  let requesting = false;
   return async function toggleTilt() {
+    if (requesting) return;
     if (motion) {
       motion = false;
       window.removeEventListener('deviceorientation', orientation);
@@ -23,6 +25,7 @@ export function createTiltController(ui: Instrument) {
       ui.error('TILT NOT SUPPORTED');
       return;
     }
+    requesting = true;
     try {
       if (C.requestPermission && (await C.requestPermission()) !== 'granted') {
         ui.error('MOTION PERMISSION DENIED');
@@ -34,6 +37,8 @@ export function createTiltController(ui: Instrument) {
       ui.setTilt(true);
     } catch {
       ui.error('MOTION PERMISSION UNAVAILABLE');
+    } finally {
+      requesting = false;
     }
   };
 }

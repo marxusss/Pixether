@@ -42,7 +42,7 @@ export type Forecast = {
   timezone: string;
   current: { time: string } & Record<(typeof currentFields)[number], Measurement>;
   hourly: { time: string[] } & Record<(typeof hourlyFields)[number], Measurement[]>;
-  daily: { time: string[]; sunrise: string[]; sunset: string[] } & Record<
+  daily: { time: string[]; sunrise: (string | null)[]; sunset: (string | null)[] } & Record<
     (typeof dailyFields)[number],
     Measurement[]
   >;
@@ -74,7 +74,7 @@ function series(
       (k) =>
         Array.isArray(value[k]) &&
         value[k].length === length &&
-        value[k].every((t) => typeof t === 'string'),
+        value[k].every((t) => t === null || typeof t === 'string'),
     )
   );
 }
@@ -131,11 +131,13 @@ export const description = (c: number | null) =>
           99: 'Thunderstorm',
         } as Record<number, string>
       )[c] ?? modeOf(c));
+const requestSignal = (signal: AbortSignal) =>
+  AbortSignal.any([signal, AbortSignal.timeout(10000)]);
 export async function searchPlaces(name: string, signal: AbortSignal): Promise<Place[]> {
   const r = await fetch(
     'https://geocoding-api.open-meteo.com/v1/search?' +
       new URLSearchParams({ name, count: '6', language: 'en', format: 'json' }),
-    { signal },
+    { signal: requestSignal(signal) },
   );
   if (!r.ok) throw Error('Location search unavailable');
   const data: unknown = await r.json();
@@ -148,8 +150,12 @@ export async function searchPlaces(name: string, signal: AbortSignal): Promise<P
       typeof p.name === 'string' &&
       typeof p.latitude === 'number' &&
       Number.isFinite(p.latitude) &&
+      Math.abs(p.latitude) <= 90 &&
       typeof p.longitude === 'number' &&
-      Number.isFinite(p.longitude),
+      Number.isFinite(p.longitude) &&
+      Math.abs(p.longitude) <= 180 &&
+      (p.admin1 === undefined || typeof p.admin1 === 'string') &&
+      (p.country === undefined || typeof p.country === 'string'),
   );
 }
 export async function getForecast(p: Place, signal: AbortSignal): Promise<Forecast> {
@@ -162,7 +168,9 @@ export async function getForecast(p: Place, signal: AbortSignal): Promise<Foreca
     hourly: hourlyFields.join(','),
     daily: [...dailyFields, 'sunrise', 'sunset'].join(','),
   });
-  const r = await fetch('https://api.open-meteo.com/v1/forecast?' + q, { signal });
+  const r = await fetch('https://api.open-meteo.com/v1/forecast?' + q, {
+    signal: requestSignal(signal),
+  });
   if (!r.ok) throw Error('Weather service unavailable');
   const data: unknown = await r.json();
   if (!isForecast(data)) throw Error('Invalid weather response');
@@ -210,7 +218,7 @@ export function conditions(w: Forecast | null, preview: Mode | null): Conditions
     wind:
       Math.sin((Number(c.wind_direction_10m) * Math.PI) / 180 + Math.PI) *
       clamp(Number(c.wind_speed_10m) / 55),
-    cloud: Number(c.cloud_cover) / 100,
+    cloud: clamp((c.cloud_cover ?? 50) / 100),
     temperature: c.temperature_2m ?? 12,
     day: c.is_day ?? 1,
   };

@@ -1,9 +1,17 @@
-import type { Diorama } from '../simulation/dioramas.ts';
+import type { Diorama, DioramaKind } from '../simulation/dioramas.ts';
 import { modeOf, type Place } from '../weather/forecast.ts';
+import { Brush } from '../simulation/materials.ts';
 import type { Glyph, Hit, Panel } from './types.ts';
 
-export const brushNames = ['ROCK', 'WATER', 'SNOW', 'LAVA', 'PICKAXE', 'BOLT', 'ERASE'];
-export const brushIds = [1, 3, 2, 4, 21, 100, 0];
+export const brushTools = [
+  { id: Brush.rock, label: 'ROCK', icon: '\uE000' },
+  { id: Brush.water, label: 'WATER', icon: '\uE001' },
+  { id: Brush.snow, label: 'SNOW', icon: '\uE002' },
+  { id: Brush.lava, label: 'LAVA', icon: '\uE003' },
+  { id: Brush.pickaxe, label: 'PICKAXE', icon: '\uE004' },
+  { id: Brush.bolt, label: 'BOLT', icon: '\uE005' },
+  { id: Brush.erase, label: 'ERASE', icon: '\uE006' },
+];
 export function local(p: Panel, x: number, y: number, scale: number) {
   const a = p.body.angle,
     dx = x * scale - p.rect.w / 2,
@@ -72,7 +80,7 @@ export function createDrawingCommands(scale: number, mobile: boolean, place: Pla
     h: number,
     code: number,
     day = true,
-    kind = 'weather',
+    kind: DioramaKind = 'weather',
     strength = 1,
     direction = 0,
     terrain = 0,
@@ -115,10 +123,7 @@ export function createDrawingCommands(scale: number, mobile: boolean, place: Pla
     });
     const tool = id.startsWith('brush:');
     if (tool) {
-      const pict =
-        ['\uE000', '\uE001', '\uE002', '\uE003', '\uE004', '\uE005', '\uE006'][
-          brushIds.indexOf(Number(id.slice(6)))
-        ] ?? '';
+      const pict = brushTools.find((tool) => tool.id === Number(id.slice(6)))?.icon ?? '';
       const size = mobile ? 12 : 17;
       text(p, pict, x + w / 2, y + h * 0.28, size, 700, 'center', active);
       text(p, label, x + w / 2, y + h * 0.72, mobile ? 10 : 12, 650, 'center', active);

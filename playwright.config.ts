@@ -1,6 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
+const production = process.env.PIXETHER_PRODUCTION === '1';
+
 export default defineConfig({
+  testMatch: production
+    ? '**/production.spec.ts'
+    : ['**/pixether-gpu.spec.ts', '**/weather-refresh.spec.ts', '**/weather.spec.ts'],
   testDir: 'tests',
   timeout: 180000,
   workers: 1,
@@ -15,7 +20,7 @@ export default defineConfig({
     video: 'off',
   },
   webServer: {
-    command: 'npm run dev -- --port 4173',
+    command: production ? 'npm run preview -- --port 4173' : 'npm run dev -- --port 4173',
     url: 'http://127.0.0.1:4173/',
     reuseExistingServer: false,
     timeout: 60000,

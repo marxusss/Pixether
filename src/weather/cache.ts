@@ -1,5 +1,7 @@
 import { getForecast, isForecast, type Forecast, type Place } from './forecast.ts';
 export const FORECAST_REFRESH_MS = 15 * 60 * 1000;
+const RETENTION_MS = 24 * 60 * 60 * 1000;
+const CACHE_LIMIT = 8;
 type CachedForecast = { at: number; data: Forecast };
 const CACHE_KEY = 'pixether:forecasts:v1';
 const cache = new Map<string, CachedForecast>();
@@ -11,12 +13,12 @@ function loadCache() {
       CachedForecast,
     ][];
     if (!Array.isArray(entries)) return;
-    for (const [key, entry] of entries.slice(0, 8)) {
+    for (const [key, entry] of entries.slice(0, CACHE_LIMIT)) {
       if (
         typeof key === 'string' &&
         Number.isFinite(entry?.at) &&
         isForecast(entry.data) &&
-        Date.now() - entry.at < 86400000 &&
+        Date.now() - entry.at < RETENTION_MS &&
         Date.now() >= entry.at
       )
         cache.set(key, entry);
@@ -38,9 +40,9 @@ export async function cachedForecast(p: Place, signal: AbortSignal): Promise<Cac
   cache.delete(key);
   cache.set(key, result);
   const entries = [...cache.entries()]
-    .filter(([, v]) => Date.now() - v.at < 86400000)
+    .filter(([, v]) => Date.now() - v.at < RETENTION_MS)
     .sort((a, b) => b[1].at - a[1].at)
-    .slice(0, 8);
+    .slice(0, CACHE_LIMIT);
   cache.clear();
   for (const [k, v] of entries) cache.set(k, v);
   try {

@@ -20,42 +20,8 @@ export const gridKernel = tgpu.computeFn({
   in: { gid: d.builtin.globalInvocationId },
 });
 
-/** What a cell holds, in its low byte. */
-export const Matter = {
-  empty: 0,
-  rock: 1,
-  sand: 2,
-  water: 3,
-  lava: 4,
-  obsidian: 5,
-  wood: 6,
-  burning: 7,
-  fire: 8,
-  smoke: 9,
-  steam: 10,
-  crystal: 11,
-  ash: 12,
-  spring: 13,
-  drain: 14,
-  panel: 15,
-  inlay: 16,
-  sky: 17,
-  lettering: 18,
-  accent: 19,
-  boundary: 20,
-  lamp: 21,
-  sun: 22,
-  shard: 23,
-  mist: 24,
-  cloudVapour: 25,
-  windTrace: 26,
-  window: 27,
-  gauge: 28,
-  daylightWindow: 29,
-  lightning: 30,
-  dew: 31,
-  weatherSnow: 32,
-};
+import { Matter } from './materials.ts';
+export { Matter } from './materials.ts';
 
 /** Movement categories for fixed solids, powders, liquids and gases. */
 export const Kind = { fixed: 0, powder: 1, liquid: 2, gas: 3 };

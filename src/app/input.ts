@@ -1,3 +1,4 @@
+import { Brush } from '../simulation/materials.ts';
 import type { BrushStroke } from '../simulation/brush.ts';
 import type { Instrument } from '../instrument/instrument.ts';
 import type { createWeatherController } from './weather-controller.ts';
@@ -22,7 +23,7 @@ export function bindInput(
         from,
         to,
         matter: ui.brush,
-        radius: ui.brush === 0 || ui.brush === 21 ? 24 : 12,
+        radius: ui.brush === Brush.erase || ui.brush === Brush.pickaxe ? 24 : 12,
       });
   };
   function activate(id: string) {
@@ -53,12 +54,12 @@ export function bindInput(
   function strikeAt(x: number, y: number, direction?: number) {
     lastStrike = performance.now();
     const point: [number, number] = [x, y];
-    if (ui.brush === 100) {
+    if (ui.brush === Brush.bolt) {
       ui.smash(x, y, true);
       // Leave a small molten impact, then draw one bright leader and two
       // thinner forks using the real emissive material (HRC sees every branch).
       if (pending.length > 30) return;
-      pending.push({ from: point, to: point, matter: 100, radius: 22 });
+      pending.push({ from: point, to: point, matter: Brush.bolt, radius: 22 });
       const bend = Math.min(110, Math.max(18, y * 0.18)),
         side = x > innerWidth * 0.5 ? -1 : 1;
       const nodes: [number, number][] = [[x + side * bend, 4]];
@@ -70,7 +71,7 @@ export function bindInput(
         nodes.push([j === segments ? x : x + curve + jitter, y * t]);
       }
       for (let j = 1; j < nodes.length; j++)
-        pending.push({ from: nodes[j - 1], to: nodes[j], matter: 101, radius: 2.7 });
+        pending.push({ from: nodes[j - 1], to: nodes[j], matter: Brush.boltLeader, radius: 2.7 });
       for (const [start, dir] of [
         [4, -side],
         [8, side],
@@ -84,17 +85,22 @@ export function bindInput(
             origin[0] + dir * length * t * 0.65 + (Math.random() - 0.5) * 12,
             Math.min(y, origin[1] + length * t),
           ];
-          pending.push({ from: prev, to: next, matter: 102, radius: Math.max(0.8, 2.0 - t) });
+          pending.push({
+            from: prev,
+            to: next,
+            matter: Brush.boltFork,
+            radius: Math.max(0.8, 2.0 - t),
+          });
           prev = next;
         }
       }
       // A compact molten core and a few hot droplets. Never overwrites
       // protected tablet cells, and does not turn the entire blast into lava.
-      pending.push({ from: point, to: point, matter: 103, radius: 7 });
+      pending.push({ from: point, to: point, matter: Brush.boltMolten, radius: 7 });
       for (let j = 0; j < 3; j++) {
         const a = Math.PI + (j * Math.PI) / 2 + (Math.random() - 0.5) * 0.6;
         const p: [number, number] = [x + Math.cos(a) * 9, y + Math.sin(a) * 9];
-        pending.push({ from: p, to: p, matter: 103, radius: 2.5 });
+        pending.push({ from: p, to: p, matter: Brush.boltMolten, radius: 2.5 });
       }
     } else if (!ui.smash(x, y, false, direction)) queue(point, point);
   }
@@ -108,7 +114,7 @@ export function bindInput(
       return;
     }
     if (ui.searching) weather.closeSearch();
-    if (ui.brush === 21 || ui.brush === 100) {
+    if (ui.brush === Brush.pickaxe || ui.brush === Brush.bolt) {
       strike = [e.clientX, e.clientY];
       strikeAt(...strike);
       return;
@@ -123,7 +129,7 @@ export function bindInput(
       ? 'grabbing'
       : ui.hit(e.clientX, e.clientY)
         ? 'pointer'
-        : ui.brush === 21 || ui.brush === 100
+        : ui.brush === Brush.pickaxe || ui.brush === Brush.bolt
           ? 'crosshair'
           : ui.solidAt(e.clientX, e.clientY)
             ? 'grab'
@@ -132,7 +138,7 @@ export function bindInput(
               : 'default';
     if (activePointer !== e.pointerId) return;
     if (strike) {
-      if (ui.brush === 21) {
+      if (ui.brush === Brush.pickaxe) {
         const dx = e.clientX - strike[0],
           dy = e.clientY - strike[1],
           dist = Math.hypot(dx, dy);
@@ -149,7 +155,7 @@ export function bindInput(
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 7) {
       const p = press;
       press = null;
-      if (ui.brush === 21 || ui.brush === 100) {
+      if (ui.brush === Brush.pickaxe || ui.brush === Brush.bolt) {
         strike = [e.clientX, e.clientY];
         strikeAt(...strike);
       } else ui.start(p.x, p.y);
@@ -204,7 +210,8 @@ export function bindInput(
   });
   function advance(dt: number) {
     ui.step(dt);
-    if (strike && ui.brush === 100 && performance.now() - lastStrike > 400) strikeAt(...strike);
+    if (strike && ui.brush === Brush.bolt && performance.now() - lastStrike > 400)
+      strikeAt(...strike);
     if (brushLast && !pending.length) queue(brushLast, brushLast);
   }
   return { advance, strokes: () => pending.splice(0, 64) };

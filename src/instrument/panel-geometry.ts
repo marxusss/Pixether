@@ -121,7 +121,7 @@ export function rebuildHull(p: Panel, scale: number, engine: Matter.Engine): boo
       bottom,
       -1,
     );
-    if (polygon.length < 3 || Vertices.area(polygon) < 0.01) return;
+    if (polygon.length < 3 || Vertices.area(polygon, false) < 0.01) return;
     pieces.push(Body.create({ position: Vertices.centre(polygon), vertices: polygon }));
   };
   for (let y = 0; y < rows; y++) {

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { showcaseForecast } from './fixtures/weather.ts';
+import { Matter } from '../src/simulation/materials.ts';
 test('scene-native weather instrument on WebGPU', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => {
@@ -85,9 +86,13 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await click('weather:rainy');
     await page.waitForTimeout(5000);
     const snap = await inspect();
-    report.water = count(snap, 3);
-    report.inlay = count(snap, 16);
-    report.nativeText = count(snap, 18) + count(snap, 19);
+    report.water = count(snap, Matter.water);
+    report.inlay = count(snap, Matter.inlay);
+    // Native lettering also occupies protected surfaces over forecast chambers.
+    // The exterior-material counter intentionally excludes those chambers.
+    report.nativeText = snap.cells.filter(
+      (m: number) => m === Matter.lettering || m === Matter.accent,
+    ).length;
     report.resolution = [snap.width, snap.height];
     expect(report.resolution).toEqual([640, 640]);
     expect(report.nativeText).toBeGreaterThan(1500);
@@ -106,7 +111,7 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await capture('rain');
     await page.waitForTimeout(18000);
     const sustained = await inspect();
-    report.sustainedRain = count(sustained, 3);
+    report.sustainedRain = count(sustained, Matter.water);
     expect(report.sustainedRain).toBeLessThan(34000);
     await capture('sustained-rain');
     await drag();
@@ -154,8 +159,8 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await drag();
     const after = await inspect();
     report.snowConservation = {
-      before: count(before, 2),
-      after: count(after, 2),
+      before: count(before, Matter.sand),
+      after: count(after, Matter.sand),
       ...after.displacement,
     };
     expect(report.snowConservation.before).toBeGreaterThan(100);
@@ -167,7 +172,7 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await page.evaluate(() => (window as any).__pixetherHold(false));
     await click('weather:foggy');
     await page.waitForTimeout(4000);
-    report.fog = count(await inspect(), 10);
+    report.fog = count(await inspect(), Matter.mist);
     expect(report.fog).toBeGreaterThan(100);
     await capture('fog');
     await click('weather:clear');
@@ -236,7 +241,7 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await page.waitForTimeout(300);
     const smashed = await inspect();
     report.rockAfterSmash = region(smashed);
-    report.rubble = count(smashed, 5);
+    report.rubble = count(smashed, Matter.obsidian);
     expect(report.rockAfterSmash).toBeLessThan(report.paintedRock);
     expect(report.rubble).toBeGreaterThan(0);
     await capture('smash');
@@ -256,14 +261,14 @@ test('scene-native weather instrument on WebGPU', async ({ page }) => {
     await page.mouse.move(lp.x + lp.w / 2 + 95, lp.y, { steps: 12 });
     await page.mouse.up();
     await page.waitForTimeout(150);
-    const solidBefore = count(await inspect(), 1);
+    const solidBefore = count(await inspect(), Matter.rock);
     await page.mouse.move(lp.x, lp.y);
     await page.mouse.down();
     await page.mouse.move(lp.x + 175, lp.y, { steps: 25 });
     await page.waitForTimeout(700);
     await page.mouse.up();
     await page.waitForTimeout(300);
-    const solidAfter = count(await inspect(), 1);
+    const solidAfter = count(await inspect(), Matter.rock);
     report.rockSweep = { before: solidBefore, after: solidAfter };
     expect(solidBefore).toBeGreaterThan(0);
     expect(solidAfter).toBeLessThan(solidBefore);

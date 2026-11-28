@@ -19,6 +19,7 @@ import {
   matterOf,
   type Cells,
 } from './cells.ts';
+import { Brush } from './materials.ts';
 export type BrushStroke = {
   from: [number, number];
   to: [number, number];
@@ -66,20 +67,20 @@ export function createBrush(
   const paintedOver = (cell: number, matter: number, p: d.v2f) => {
     'use gpu';
     const now = cells.traitsOf(cell).kind;
-    if (matter === 101) return cellOf(Matter.lightning, 32);
-    if (matter === 102) return cellOf(Matter.lightning, 18);
-    if (matter === 103) {
+    if (matter === Brush.boltLeader) return cellOf(Matter.lightning, 32);
+    if (matter === Brush.boltFork) return cellOf(Matter.lightning, 18);
+    if (matter === Brush.boltMolten) {
       if (now === Kind.gas || matterOf(cell) === Matter.shard) return cellOf(Matter.lava, 0);
       return d.u32(cell);
     }
-    if (matter === 100) {
+    if (matter === Brush.bolt) {
       if (now === Kind.fixed && matterOf(cell) !== Matter.boundary && matterOf(cell) !== Matter.sky)
         return cellOf(Matter.shard, 0);
       if (randf.sample() < 0.08) return cellOf(Matter.lightning, 12);
       return d.u32(Matter.empty);
     }
     // Smash is a tool, not a material ID: existing solid cells become falling rubble.
-    if (matter === 21) {
+    if (matter === Brush.pickaxe) {
       if (
         matterOf(cell) === Matter.rock ||
         matterOf(cell) === Matter.crystal ||
@@ -145,14 +146,12 @@ export function createBrush(
         ((p[0] - rect.left) / rect.width) * WIDTH,
         ((p[1] - rect.top) / rect.height) * HEIGHT,
       ];
-      const data = pending
-        .slice(0, STROKES)
-        .map((s) => ({
-          start: coord(s.from),
-          finish: coord(s.to),
-          radius: (s.radius * WIDTH) / rect.width,
-          matter: s.matter,
-        }));
+      const data = pending.slice(0, STROKES).map((s) => ({
+        start: coord(s.from),
+        finish: coord(s.to),
+        radius: (s.radius * WIDTH) / rect.width,
+        matter: s.matter,
+      }));
       strokes.buffer.write(data);
       batch.write({ count: data.length, seed: seed++ % 65536, ...bounds });
       const pass = encoder.beginComputePass();

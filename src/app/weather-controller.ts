@@ -92,7 +92,8 @@ export function createWeatherController(
       lastUpdate = null;
       updateStatus('Loading forecast');
       closeSearch();
-      refresh();
+      invalidate();
+      void refresh();
     }
   }
   search.addEventListener('keydown', (e) => {

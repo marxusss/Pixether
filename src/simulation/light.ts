@@ -165,15 +165,6 @@ export function createLight(
     const covered = std.smoothstep(0.15, 0.75, buried / std.max(open + buried, 1));
     return std.mix(1, BURIED, covered);
   };
-  /** Medium properties at a cell for the diagnostic view. */
-  const mediumAt = (cell: d.v2i) => {
-    'use gpu';
-    return d.vec4f(
-      std.textureLoad(glow.reading.$, cell, 0).rgb,
-      std.textureLoad(thickness.reading.$, cell, 0).x,
-    );
-  };
-
   /** Whether air lies left or right of a cell. */
   const airBeside = (at: d.v2i) => {
     'use gpu';
@@ -243,12 +234,10 @@ export function createLight(
   const filling = root.createComputePipeline({ compute: fill });
 
   return {
-    bounce,
     lightAt,
     radianceAt,
     shineAt,
     faceAt,
-    mediumAt,
     initAsync: () => pipelines.compile([field, filling]),
     solve(pass: TgpuComputePass) {
       pass.setPipeline(filling);
@@ -259,6 +248,7 @@ export function createLight(
       glow.destroy();
       thickness.destroy();
       field.destroy();
+      bounce.buffer.destroy();
     },
   };
 }

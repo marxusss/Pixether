@@ -1,64 +1,37 @@
-name: Pixether validation
+name: Validate Pixether
 on:
   push:
     branches: [main]
   workflow_dispatch:
-concurrency:
-  group: pixether-validation
-  cancel-in-progress: true
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: pixether-validation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: [self-hosted, Windows, X64, second5090]
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell
     steps:
       - uses: actions/checkout@v4
-      - name: Verify GPU runner
-        shell: powershell
+        with:
+          persist-credentials: false
+      - name: Verify MAXPC
         run: |
           if ($env:COMPUTERNAME -ine 'MAXPC') { throw "Wrong runner: $env:COMPUTERNAME" }
-          nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
           node --version
-      - name: Install dependencies
-        id: install
-        shell: powershell
+          nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+      - run: npm ci --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Production browser smoke test
         run: |
-          if (Test-Path package-lock.json) {
-            npm ci --no-audit --no-fund
-          } else {
-            npm install --no-audit --no-fund
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            npm run format
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            "bootstrap=true" >> $env:GITHUB_OUTPUT
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Production build
-        shell: powershell
-        run: npm run build
-      - name: Record initial lockfile and formatted source
-        if: steps.install.outputs.bootstrap == 'true'
-        shell: powershell
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json src tests scripts index.html vite.config.ts playwright.config.ts
-          git commit -m "Lock dependencies and format Pixether source [skip ci]"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git push origin HEAD:main
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify formatting
-        shell: powershell
-        run: npm run format:check
-      - name: Run all tests
-        shell: powershell
-        run: npm test
-      - name: Save test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pixether-test-results
-          path: test-results/
-          retention-days: 4
-          if-no-files-found: ignore
+          $env:PIXETHER_PRODUCTION='1'
+          npm test
+      - name: Audit production dependencies
+        run: npm audit --omit=dev

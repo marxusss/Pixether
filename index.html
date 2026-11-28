@@ -7,14 +7,21 @@
     <meta name="description" content="An interactive pixel weather forecast powered by WebGPU." />
   </head>
   <body>
-    <canvas id="world"></canvas
-    ><input
+    <canvas
+      id="world"
+      aria-busy="true"
+      aria-label="Interactive pixel weather and material simulation"
+      >Pixether requires a WebGPU-capable browser.</canvas
+    >
+    <input
       id="search"
       type="search"
       placeholder="Search location"
+      aria-label="Search location"
       autocomplete="off"
       hidden
-    /><output id="error" role="alert" hidden></output>
+    />
+    <output id="error" role="alert" hidden></output>
     <aside id="attribution">
       Weather data:
       <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> ·

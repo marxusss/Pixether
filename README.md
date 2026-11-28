@@ -7,13 +7,14 @@ An interactive pixel weather forecast and material sandbox powered by WebGPU. Dr
 Requires Node.js 22+, npm, Git (for the pinned TypeGPU compiler patch), and a WebGPU-capable browser. Run:
 
 ```sh
-npm install
+npm ci
 npm run dev
 npm run build
+npm run typecheck
 npm test
 ```
 
-Tests use Microsoft Edge with a WebGPU-capable GPU. Production hosting must use HTTPS (localhost also works for development). Weather data and location search are provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is intended for noncommercial use subject to its terms. Forecasts are cached locally for up to 15 minutes before refresh; location permission is optional.
+Tests use Microsoft Edge with a WebGPU-capable GPU. Production hosting must use HTTPS (localhost also works for development). Weather data and location search are provided by [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The free API is intended for noncommercial use subject to its terms. Forecasts are cached locally for up to 15 minutes before refresh; location permission is optional. Forecast data and rounded coordinate cache keys are stored locally for up to 24 hours; weather requests are sent directly to Open-Meteo. The source uses TypeGPU's recommended operator-aware TypeScript compiler (tsover). The pinned compiler patch runs on install.
 
 ## Source structure
 

@@ -11,7 +11,6 @@ import {
   Matter,
   MATERIALS,
   matterOf,
-  OPAQUE,
   RELIEF_CELLS,
   shadeOf,
 } from './cells.ts';
@@ -73,7 +72,6 @@ const albedoOf = (matter: number) =>
   d.vec3f(...(MATERIALS[matter].albedo as [number, number, number]));
 const STEAM = albedoOf(Matter.steam);
 const SMOKE = albedoOf(Matter.smoke);
-const SAND = albedoOf(Matter.sand);
 const WATER_TINT = albedoOf(Matter.water);
 
 /** Density for a full falling ribbon, and water and lava streak speeds in cells per second. */
@@ -109,11 +107,6 @@ const LAVA = {
   vein: d.vec3f(4.5, 1.9, 0.35),
 };
 
-const EXTINCTION_TINT = d.vec3f(0.11, 0.13, 0.17);
-const DIAGNOSTIC_EMISSION_GAIN = 0.25;
-
-export type View = 'cave' | 'radiance' | 'medium';
-const VIEWS: Record<View, number> = { cave: 0, radiance: 1, medium: 2 };
 const Seen = d.struct({ color: d.vec4f });
 
 /** Quantised stone shade around 1, with strata, grain and cracks. */
@@ -199,7 +192,6 @@ export function createDrawing(
 ) {
   const { cells, light, densities, seconds, ink, atmosphere, climate } = options;
   const inkView = ink.view;
-  const view = root.createUniform(d.u32);
 
   const climateAt = (at: d.v2i) => {
     'use gpu';
@@ -631,14 +623,6 @@ export function createDrawing(
     'use gpu';
     const pixel = corner.uv * GRID;
     const at = d.vec2i(std.floor(pixel));
-    if (view.$ === VIEWS.radiance) return Seen({ color: d.vec4f(light.radianceAt(pixel), 1) });
-    if (view.$ === VIEWS.medium) {
-      const medium = light.mediumAt(at);
-      const color =
-        medium.rgb * DIAGNOSTIC_EMISSION_GAIN + EXTINCTION_TINT * std.min(medium.a, OPAQUE);
-      return Seen({ color: d.vec4f(color, 1) });
-    }
-
     const cell = cells.cellAt(at);
     const base = caveColor(cell, at, pixel);
     const matter = matterOf(cell);
@@ -664,8 +648,5 @@ export function createDrawing(
     draw: (pass) => pass.draw(3),
   };
 
-  return {
-    drawing,
-    view: (name: View) => view.write(VIEWS[name]),
-  };
+  return { drawing };
 }

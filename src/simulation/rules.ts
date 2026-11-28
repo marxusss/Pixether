@@ -65,8 +65,6 @@ const SMOKE_LIFE = { least: 80, most: 200 };
 const FLAME_LIFE = { least: 12, most: FIRE_LIFE };
 const KINDLED_LIFE = { least: 180, most: BURN_LIFE };
 
-export const SPRINGS = true;
-
 const Controls = d.struct({ springs: d.u32 });
 
 const between = tgpu.fn(
@@ -92,7 +90,7 @@ export function createRules(
 ) {
   const { cells, counts, spark } = options;
   const tick = root.createMutable(d.u32);
-  const controls = root.createUniform(Controls, { springs: SPRINGS ? 1 : 0 });
+  const controls = root.createUniform(Controls, { springs: 0 });
 
   const ignite = () => {
     'use gpu';
@@ -441,6 +439,7 @@ export function createRules(
     },
     destroy() {
       tick.buffer.destroy();
+      controls.buffer.destroy();
     },
   };
 }

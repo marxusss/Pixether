@@ -42,3 +42,11 @@ test('rejects incomplete or inconsistent API responses and tolerates missing mea
   expect(description(null)).toBe('Unavailable');
   expect(forecastAt(f, 999).current.time).toBe(f.hourly.time.at(-1));
 });
+
+test('handles polar-day or polar-night sunrise data without rejecting a forecast', () => {
+  const f = showcaseForecast();
+  f.daily.sunrise[0] = null;
+  f.daily.sunset[0] = null;
+  expect(isForecast(f)).toBe(true);
+  expect(Number.isFinite(sunPosition(f).solar)).toBe(true);
+});
