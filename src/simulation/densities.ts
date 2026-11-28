@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// Contains or derives from TypeGPU Kit Falling Sand (MIT), Copyright (c) 2026 Software Mansion.
+// Upstream license: public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt.
 import { d, std, type TgpuComputePass, type TgpuRoot } from 'typegpu';
 import {
   type Cells,

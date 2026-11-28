@@ -1,6 +1,7 @@
 {
   "name": "pixether",
   "private": true,
+  "license": "MPL-2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

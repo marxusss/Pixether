@@ -1,0 +1,18 @@
+Pixether — licensing and attribution
+
+Pixether source code is licensed under the Mozilla Public License, version 2.0 (MPL-2.0), except for third-party material identified below. See LICENSE.txt (or LICENSE in the source repository). Source code: https://github.com/marxusss/Pixether
+
+The material simulation is adapted from Software Mansion's TypeGPU Kit Falling Sand example:
+https://github.com/software-mansion/typegpu-kit/tree/e612ba45eef8b6d69b5968f4bf0c7c11901b0095/packages/typegpu-kit-examples/src/falling-sand
+Copyright (c) 2026 Software Mansion <swmansion.com>
+Original portions are available under the MIT license; Pixether's modifications are distributed under MPL-2.0. The upstream MIT copyright and permission notice is reproduced in THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt.
+
+The bitmap font includes public-domain VGA glyph data collected by Daniel Hepper and Marcel Sondaar:
+https://github.com/dhepper/font8x8/blob/master/font8x8_basic.h
+The original public-domain glyph data remains public domain; Pixether's surrounding code and additions are MPL-2.0.
+
+The compiler compatibility patch modifies the MIT-licensed unplugin-typegpu package (0.12.8). Original upstream rights and notices are preserved.
+
+Bundled dependency notices are generated at build time in THIRD_PARTY_LICENSES/dependencies.md. Dependencies retain their respective licenses.
+
+Weather data and location search: Open-Meteo (https://open-meteo.com/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Data is selected, converted and visualized by Pixether. Data license and service terms are separate from the software license: https://open-meteo.com/en/terms

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// Contains or derives from TypeGPU Kit Falling Sand (MIT), Copyright (c) 2026 Software Mansion.
+// Upstream license: public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt.
 // Adapted cave inputs only. The upstream material movement, density and HRC remain the solver.
 import { pipelines } from '@typegpu/kit';
 import { randf } from '@typegpu/noise';

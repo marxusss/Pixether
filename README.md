@@ -32,4 +32,8 @@ Tests use Microsoft Edge with a WebGPU-capable GPU. The native **Text forecast**
 
 ## Attribution
 
-The GPU simulation is adapted from Software Mansion's [TypeGPU Kit Falling Sand example](https://github.com/software-mansion/typegpu-kit/tree/e612ba45eef8b6d69b5968f4bf0c7c11901b0095/packages/typegpu-kit-examples/src/falling-sand). The upstream MIT notice is retained in `public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt` (included in production builds). Vite generates `THIRD_PARTY_LICENSES/dependencies.md` for bundled dependencies. Pixether also uses Matter.js. A project-wide license has not yet been selected.
+The GPU simulation is adapted from Software Mansion's [TypeGPU Kit Falling Sand example](https://github.com/software-mansion/typegpu-kit/tree/e612ba45eef8b6d69b5968f4bf0c7c11901b0095/packages/typegpu-kit-examples/src/falling-sand). The upstream MIT notice is retained in `public/THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt` (included in production builds). Vite generates `THIRD_PARTY_LICENSES/dependencies.md` for bundled dependencies. Pixether also uses Matter.js.
+
+## License
+
+Pixether's original code and modifications are licensed under [MPL-2.0](LICENSE), the same license as Reality Restyler. Third-party material retains its original license. See [licensing and attribution](public/NOTICE.txt) for the upstream simulation, bitmap font, dependency and data credits. The upstream MIT notice is unchanged. The production site includes the MPL license, notices and a source repository link; make the corresponding source available to recipients when distributing the compiled app.
