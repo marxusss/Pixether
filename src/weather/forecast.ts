@@ -262,3 +262,27 @@ export function forecastAt(f: Forecast, index: number): Forecast {
   }
   return { ...f, current };
 }
+
+/** Daily selection previews the day's reported weather, not the live forecast. */
+export function dailySimulation(f: Forecast, index: number): Conditions {
+  const day = f.daily.time[index];
+  if (!day) return { ...conditions(f, null), ...sunPosition(f) };
+  const code = f.daily.weather_code[index],
+    mode = modeOf(code);
+  let sample = -1,
+    best = Infinity;
+  for (let k = 0; k < f.hourly.time.length; k++) {
+    const time = f.hourly.time[k];
+    if (!time.startsWith(day + 'T') || modeOf(f.hourly.weather_code[k]) !== mode) continue;
+    const distance = Math.abs(Number(time.slice(11, 13)) - 12);
+    if (distance < best) {
+      best = distance;
+      sample = k;
+    }
+  }
+  if (sample >= 0) {
+    const forecast = forecastAt(f, sample);
+    return { ...conditions(forecast, null), ...sunPosition(forecast) };
+  }
+  return { ...conditions(null, mode), ...sunPosition(f, day + 'T12:00') };
+}

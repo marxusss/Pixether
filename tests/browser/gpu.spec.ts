@@ -407,7 +407,7 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   expect(
     rain.chambers.filter((m: number, k: number) => m === 17 && inCurrent(k)).length,
   ).toBeGreaterThan(0);
-  const humid = (k: number) => k === 16 || (k >= 50 && k <= 59);
+  const humid = (k: number) => k === 16 || k === 116 || k === 117;
   const wind = (k: number) => k === 12 || k === 13 || (k >= 60 && k <= 79);
   const humidityWater = rain.cells.filter(
     (m: number, k: number) => m === Matter.water && humid(rain.chambers[k]),
@@ -430,7 +430,11 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
     'ATMOSPHERE METRICS',
     JSON.stringify({ humidityWater, windWater, humidityMist, windTraces, rainCells }),
   );
-  expect(humidityWater).toBeLessThan(5);
+  expect(humidityWater).toBeGreaterThan(20);
+  const humidityTank = rain.chambers.filter((code) => code === 116 || code === 117).length;
+  console.log('HUMIDITY FILL', humidityWater, humidityTank, humidityWater / humidityTank);
+  expect(humidityWater / humidityTank).toBeGreaterThan(0.65);
+  expect(humidityWater / humidityTank).toBeLessThan(0.9);
   expect(windWater).toBeLessThan(5);
   expect(humidityMist).toBe(0);
   expect(windTraces).toBeGreaterThan(0);
@@ -546,6 +550,16 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   await click('page:2');
   await click('day:2');
   expect((await state()).selected).toBe(2);
+  expect((await state()).simulationMode).toBe('rainy');
+  await expect
+    .poll(
+      async () => {
+        const sample = await inspect();
+        return sample.cells.filter((m, k) => m === Matter.water && !sample.chambers[k]).length;
+      },
+      { timeout: 8000 },
+    )
+    .toBeGreaterThan(100);
   await page.waitForTimeout(400);
   await capture('mobile-day-detail');
   await click('page:0');

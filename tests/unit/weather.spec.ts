@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   modeOf,
+  dailySimulation,
   forecastAt,
   sunPosition,
   conditions,
@@ -49,4 +50,14 @@ test('handles polar-day or polar-night sunrise data without rejecting a forecast
   f.daily.sunset[0] = null;
   expect(isForecast(f)).toBe(true);
   expect(Number.isFinite(sunPosition(f).solar)).toBe(true);
+});
+
+test('weekly selection uses forecast weather rather than current conditions', () => {
+  const f = showcaseForecast();
+  f.current.weather_code = 0;
+  f.current.rain = 0;
+  expect(dailySimulation(f, 2).mode).toBe('rainy');
+  expect(dailySimulation(f, 2).rain).toBeGreaterThan(0);
+  expect(dailySimulation(f, 3).mode).toBe('snowy');
+  expect(dailySimulation(f, 0).mode).toBe('clear');
 });

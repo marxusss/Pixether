@@ -200,6 +200,16 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
     if (ui) cell = d.u32(Matter.empty);
     if (mini !== 0) {
       randf.seed3(d.vec3f(d.vec2f(gid.xy), d.f32(controls.$.seed)));
+      if (mini === 116 || mini === 117) {
+        // Remap the same measured fraction to the lowest cells when the card moves.
+        // Between edits the normal liquid rules govern motion inside the sealed gauge.
+        if (edit || controls.$.reset !== 0) {
+          if (mini === 116) cell = cellOf(Matter.water, 0);
+          else cell = d.u32(Matter.empty);
+        }
+        cells.put(at, cell);
+        return;
+      }
       if (mini === 6) {
         cells.put(
           at,
@@ -301,13 +311,6 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
         cell = cellOf(Matter.lightning, 10);
       if (matterOf(cell) === Matter.empty && controls.$.hold === 0) {
         if (
-          mini === 111 &&
-          (controls.$.reset !== 0 ||
-            (edit && was !== mini) ||
-            randf.sample() < controls.$.dt * 0.08)
-        )
-          cell = cellOf(Matter.water, 0);
-        else if (
           mini === 112 &&
           (controls.$.reset !== 0 ||
             (edit && was !== mini) ||

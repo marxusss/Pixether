@@ -28,6 +28,7 @@ export type PresentationState = {
   page: number;
   locked: boolean;
   selected: number;
+  dayHour: number | null;
   playing: boolean;
   playback: boolean;
   tiltEnabled: boolean;
@@ -55,6 +56,7 @@ export function renderPanels(
     page,
     locked,
     selected,
+    dayHour,
     playing,
     playback,
     tiltEnabled,
@@ -87,6 +89,7 @@ export function renderPanels(
     page,
     forecast,
     selected,
+    dayHour,
     playing,
     playback,
     mph,
@@ -186,7 +189,9 @@ export function renderPanels(
           code,
           night ? false : !!live.day,
           'current',
-          Math.max(0.04, live.rain || live.snow || live.cloud * 0.3),
+          preview
+            ? live.rain || live.snow
+            : Math.min(1, Math.max(0, Number(c?.rain ?? 0) * 0.12, Number(c?.snowfall ?? 0) * 0.3)),
           0,
           0,
           sunPosition(forecast),
@@ -266,8 +271,7 @@ export function renderPanels(
         text(p, 'HUMIDITY', 17, 19, 12, 650, 'left', true);
         text(p, num(c?.relative_humidity_2m) + '%', 17, hh * 0.46, mobile ? 20 : 28, 700);
         text(p, 'RH', 17, hh - 14, 10, 500);
-        text(p, '0', w * 0.52, hh - 14, 10, 600, 'center', true);
-        text(p, '100', w * 0.87, hh - 14, 10, 600, 'center', true);
+
         break;
       }
       case 'precip': {
@@ -296,16 +300,8 @@ export function renderPanels(
         break;
       }
       case 'controls': {
-        text(
-          p,
-          brush < 0 ? 'PLAY WITH THE WEATHER' : 'TAP OR DRAG TO APPLY',
-          w / 2,
-          10,
-          mobile ? 10 : 12,
-          650,
-          'center',
-          true,
-        );
+        if (brush >= 0)
+          text(p, 'TAP OR DRAG TO APPLY', w / 2, 10, mobile ? 10 : 12, 650, 'center', true);
         if (mobile) {
           const bw = (w - 16) / 4;
           brushTools

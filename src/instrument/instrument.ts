@@ -12,6 +12,7 @@ import {
   seattle,
   sunPosition,
   forecastAt,
+  dailySimulation,
   type Forecast,
   type Mode,
   type Place,
@@ -35,6 +36,7 @@ export function createInstrument() {
     page = 0,
     locked = false,
     selected = 0,
+    dayHour: number | null = null,
     playing = false,
     playElapsed = 0,
     playback = false,
@@ -133,6 +135,7 @@ export function createInstrument() {
       page,
       locked,
       selected,
+      dayHour,
       playing,
       playback,
       tiltEnabled,
@@ -269,6 +272,26 @@ export function createInstrument() {
     rebuild();
     return true;
   }
+  function simulationConditions() {
+    const h = forecast?.hourly,
+      base = Math.max(
+        0,
+        h?.time.findIndex((t) => t >= String(forecast?.current.time).slice(0, 13) + ':00') ?? 0,
+      );
+    const f =
+      playback && page === 1 && forecast && h
+        ? forecastAt(forecast, Math.min(h.time.length - 1, base + selected))
+        : forecast;
+    if (playback && page === 2 && forecast && !preview && !night) {
+      if (dayHour !== null) {
+        const sample = forecastAt(forecast, dayHour);
+        return { ...conditions(sample, null), ...sunPosition(sample) };
+      }
+      return dailySimulation(forecast, selected);
+    }
+    const c = conditions(f, preview);
+    return { ...c, ...sunPosition(f), ...(night ? { day: 0, cloud: 0.05 } : {}) };
+  }
   layout();
   return {
     layout,
@@ -291,6 +314,7 @@ export function createInstrument() {
       if (next === page) return false;
       page = next;
       selected = 0;
+      dayHour = null;
       playing = false;
       playback = false;
       brush = -1;
@@ -344,6 +368,8 @@ export function createInstrument() {
         mobile,
         page,
         selected,
+        dayHour,
+        simulationMode: simulationConditions().mode,
         playing,
         playback,
         tiltEnabled,
@@ -358,22 +384,12 @@ export function createInstrument() {
         mode: night ? 'night' : (preview ?? 'live'),
       };
     },
-    conditions() {
-      const h = forecast?.hourly,
-        base = Math.max(
-          0,
-          h?.time.findIndex((t) => t >= String(forecast?.current.time).slice(0, 13) + ':00') ?? 0,
-        );
-      const f =
-        playback && page === 1 && forecast && h
-          ? forecastAt(forecast, Math.min(h.time.length - 1, base + selected))
-          : forecast;
-      const c = conditions(f, preview);
-      return { ...c, ...sunPosition(f), ...(night ? { day: 0, cloud: 0.05 } : {}) };
-    },
+    conditions: simulationConditions,
     setPlace(p: Place) {
       place = p;
       forecast = null;
+      playback = false;
+      dayHour = null;
       notice = '';
       rebuild();
     },
@@ -476,6 +492,7 @@ export function createInstrument() {
       if (id.startsWith('page:')) {
         page = Number(id.slice(5));
         selected = 0;
+        dayHour = null;
         playing = false;
         playback = false;
         brush = -1;
@@ -486,7 +503,8 @@ export function createInstrument() {
         const next = id.startsWith('hour:') ? 1 : 2;
         selected = Number(id.split(':')[1]);
         playing = false;
-        playback = next === 1;
+        playback = true;
+        dayHour = null;
         brush = -1;
         if (page !== next) {
           page = next;
@@ -496,9 +514,23 @@ export function createInstrument() {
         rebuild();
         return 'weather';
       }
+      if (id.startsWith('day-hour:') && page === 2 && forecast) {
+        const index = Number(id.slice(9));
+        if (
+          !Number.isInteger(index) ||
+          forecast.hourly.time[index]?.slice(0, 10) !== forecast.daily.time[selected]
+        )
+          return '';
+        dayHour = index;
+        playback = true;
+        playing = false;
+        rebuild();
+        return 'weather';
+      }
       if (id === 'play') {
         playing = !playing;
         if (playing && selected >= 11) selected = 0;
+        dayHour = null;
         playback = true;
         playElapsed = 0;
         rebuild();
@@ -508,6 +540,7 @@ export function createInstrument() {
         playing = false;
         playback = false;
         selected = 0;
+        dayHour = null;
         rebuild();
         return 'weather';
       }

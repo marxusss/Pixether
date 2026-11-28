@@ -60,6 +60,7 @@ export function carveDioramas(
     const heading = (((d.direction ?? 0) + 180) * Math.PI) / 180;
     const north = Math.cos(heading),
       east = Math.sin(heading);
+    const humidityInterior: number[] = [];
     const x0 = Math.max(0, Math.floor(cx - hx)),
       x1 = Math.min(WIDTH - 1, Math.ceil(cx + hx)),
       y0 = Math.max(0, Math.floor(cy - hy)),
@@ -129,33 +130,23 @@ export function carveDioramas(
             code = (d.strength < 0 ? 70 : 60) + level;
           if (v > h - 1.2) code = 6;
         } else if (d.kind === 'humidity') {
-          // Read-only hygrometer: a continuous fill and an explicit pointer.
-          // No vapour emitters or artificial humidity physics.
+          // Closed reservoir, with a world-horizontal free surface.
+          // Raster traversal is top-to-bottom; fill the lowest interior cells
+          // rather than filling along the card's rotated local x axis.
           code = 16;
           const left = 0.49,
             right = 0.94,
-            top = 0.35,
-            bottom = 0.6;
-          const levelX = left + (right - left) * strength;
+            top = 0.2,
+            bottom = 0.78;
           if (q >= left && q <= right && t >= top && t <= bottom) {
             const edge =
-              Math.min((q - left) * w, (right - q) * w, (t - top) * h, (bottom - t) * h) < 0.65;
+              Math.min((q - left) * w, (right - q) * w, (t - top) * h, (bottom - t) * h) < 1.35;
             if (edge) code = 27;
-            else if (q <= levelX) code = 29;
+            else {
+              code = 117;
+              humidityInterior.push(k);
+            }
           }
-          if (Math.abs(q - levelX) * w < 1.2 && t >= top - 0.07 && t <= bottom + 0.07) code = 9;
-          if (
-            q >= left &&
-            q <= right &&
-            t > bottom + 0.05 &&
-            t < bottom + 0.1 &&
-            Math.abs(
-              ((q - left) / (right - left)) * 4 - Math.round(((q - left) / (right - left)) * 4),
-            ) *
-              w <
-              1
-          )
-            code = 27;
           if (v > h - 1.2) code = 6;
         } else if (d.kind === 'precip') {
           // Calibrated physical water sample and a bright arrow at the exact level.
@@ -192,7 +183,7 @@ export function carveDioramas(
           // Fit complete buildings into each chamber. Never clip a building
           // or its windows at the edge of a tablet or lake.
           const current = d.kind === 'current',
-            lake = current && q > 0.62 && q < 0.97;
+            lake = current && rain && strength > 0 && q > 0.62 && q < 0.97;
           const terrain = d.terrain ?? 0;
           const cityWidth = w * (current ? 0.55 : 1),
             margin = 2;
@@ -220,7 +211,6 @@ export function carveDioramas(
             (Math.abs(q - 0.64) * w < 1.1 || Math.abs(q - 0.95) * w < 1.1)
           )
             code = 27;
-          else if (lake && q > 0.65 && q < 0.94 && t > 0.91 && t < 0.96) code = 111;
           else if (
             lake &&
             q > 0.65 &&
@@ -301,8 +291,18 @@ export function carveDioramas(
               (x2 - 0.6) * (x2 - 0.6) + (y2 + 0.2) * (y2 + 0.2) < 0.55);
           if ((cloud || rain || snow) && code === 1) {
             if (inside || second) code = 18;
-            if (((inside && y > 0.15) || (second && y2 > 0.15)) && rain) code = 80 + level;
-            if (((inside && y > 0.15) || (second && y2 > 0.15)) && snow) code = 90 + level;
+            if (
+              ((inside && y > 0.15) || (second && y2 > 0.15)) &&
+              rain &&
+              (!current || strength > 0)
+            )
+              code = 80 + level;
+            if (
+              ((inside && y > 0.15) || (second && y2 > 0.15)) &&
+              snow &&
+              (!current || strength > 0)
+            )
+              code = 90 + level;
           }
           // Ground-hugging fog bank: fewer emitters in the sky, heavier near ground.
           if (fog && t > 0.81 + 0.045 * Math.sin(q * 10) && code === 1 && Math.floor(u) % 4 === 0)
@@ -332,6 +332,9 @@ export function carveDioramas(
         }
         field[k] = code;
       }
+    const filled = Math.round(humidityInterior.length * strength);
+    for (let j = humidityInterior.length - filled; j < humidityInterior.length; j++)
+      field[humidityInterior[j]] = 116;
   }
   return field;
 }

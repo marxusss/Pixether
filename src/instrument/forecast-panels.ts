@@ -8,6 +8,7 @@ type Context = {
   page: number;
   forecast: Forecast | null;
   selected: number;
+  dayHour: number | null;
   playing: boolean;
   playback: boolean;
   mph: boolean;
@@ -56,7 +57,7 @@ export function renderHourly(p: Panel, w: number, hh: number, ctx: Context) {
       fc.weather_code ?? 3,
       !!Number(fc.is_day),
       'current',
-      Math.max(0.1, Number(h.precipitation_probability[k] ?? 0) / 100),
+      Math.min(1, Math.max(0, Number(fc.rain ?? 0) * 0.12, Number(fc.snowfall ?? 0) * 0.3)),
       0,
       0,
       sunPosition(forecast, String(fc.time)),
@@ -248,7 +249,7 @@ export function renderHourly(p: Panel, w: number, hh: number, ctx: Context) {
   }
 }
 export function renderDaily(p: Panel, w: number, hh: number, ctx: Context) {
-  const { commands, mobile, page, forecast, selected, mph, temp, num, terrainFor } = ctx;
+  const { commands, mobile, page, forecast, selected, dayHour, mph, temp, num, terrainFor } = ctx;
   const { text, bar, mini, button, target } = commands;
   const h = forecast?.hourly,
     d = forecast?.daily;
@@ -313,6 +314,8 @@ export function renderDaily(p: Panel, w: number, hh: number, ctx: Context) {
         700,
         'center',
       );
+      if (dayHour === k) bar(p, x + 3, y + rh - 4, cw - 6, 2, true);
+      target(p, 'day-hour:' + k, x, y, cw, rh);
     });
     if (!shown.length) text(p, 'HOURLY FORECAST UNAVAILABLE', w / 2, 90, 12, 650, 'center');
     text(
