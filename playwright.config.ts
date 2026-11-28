@@ -16,10 +16,15 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     browserName: 'chromium',
-    channel: 'msedge',
+    channel: process.env.PIXETHER_BROWSER || 'msedge',
     headless: true,
     viewport: { width: 1440, height: 900 },
-    launchOptions: { args: ['--enable-unsafe-webgpu', '--disable-gpu-sandbox'] },
+    launchOptions: {
+      args:
+        process.env.PIXETHER_DEFAULT_GPU === '1'
+          ? []
+          : ['--enable-unsafe-webgpu', '--disable-gpu-sandbox'],
+    },
     video: 'off',
   },
   webServer: {

@@ -3,12 +3,14 @@ import { createScene } from './simulation/scene.ts';
 import { createInstrument } from './instrument/instrument.ts';
 import { createWeatherController } from './app/weather-controller.ts';
 import { bindInput } from './app/input.ts';
+import { createTextForecast } from './app/text-forecast.ts';
 import './style.css';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world')!;
 const search = document.querySelector<HTMLInputElement>('#search')!;
 const error = document.querySelector<HTMLOutputElement>('#error')!;
 const ui = createInstrument();
+const textForecast = createTextForecast();
 let ready = false;
 let epoch = 0,
   hold = false,
@@ -17,14 +19,18 @@ let epoch = 0,
 const invalidate = () => {
   epoch++;
 };
+let graphicsFailed = false;
 const showGraphicsError = (e: unknown) => {
+  if (graphicsFailed) return;
+  graphicsFailed = true;
   canvas.setAttribute('aria-busy', 'false');
   error.hidden = false;
   error.value =
     'Pixether requires a browser and device with working WebGPU support. Try updating your browser or enabling hardware acceleration.';
+  textForecast.graphicsFailed();
   console.error(e);
 };
-const weather = createWeatherController(ui, search, invalidate);
+const weather = createWeatherController(ui, search, invalidate, textForecast);
 const controls = bindInput(canvas, ui, weather, invalidate);
 weather.start();
 
@@ -75,6 +81,9 @@ const input = {
 web.host(
   (root, surface) => {
     root.device.addEventListener('uncapturederror', (e) => showGraphicsError(e.error));
+    void root.device.lost.then((info) => {
+      if (info.reason !== 'destroyed') showGraphicsError(info.message || 'Graphics device lost');
+    });
     return createScene(root, surface, input);
   },
   {

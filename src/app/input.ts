@@ -200,7 +200,16 @@ export function bindInput(
     if (ui.searching) weather.closeSearch();
   });
   window.addEventListener('keydown', (e) => {
-    if (ui.searching) return;
+    if (
+      ui.searching ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.defaultPrevented ||
+      (e.target instanceof HTMLElement &&
+        e.target.closest('input,button,textarea,select,summary,[contenteditable],a'))
+    )
+      return;
     if (e.key.toLowerCase() === 'r') {
       ui.layout();
       invalidate();

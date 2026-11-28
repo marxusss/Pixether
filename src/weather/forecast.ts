@@ -131,16 +131,29 @@ export const description = (c: number | null) =>
           99: 'Thunderstorm',
         } as Record<number, string>
       )[c] ?? modeOf(c));
-const requestSignal = (signal: AbortSignal) =>
-  AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+/** Use a controller and timer rather than AbortSignal.any for older browsers. */
+async function requestJson(url: string, signal: AbortSignal, message: string): Promise<unknown> {
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, 10000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw Error(message);
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', abort);
+  }
+}
 export async function searchPlaces(name: string, signal: AbortSignal): Promise<Place[]> {
-  const r = await fetch(
+  const data = await requestJson(
     'https://geocoding-api.open-meteo.com/v1/search?' +
       new URLSearchParams({ name, count: '6', language: 'en', format: 'json' }),
-    { signal: requestSignal(signal) },
+    signal,
+    'Location search unavailable',
   );
-  if (!r.ok) throw Error('Location search unavailable');
-  const data: unknown = await r.json();
   if (!record(data)) throw Error('Invalid location response');
   if (data.results === undefined) return [];
   if (!Array.isArray(data.results)) throw Error('Invalid location response');
@@ -168,11 +181,11 @@ export async function getForecast(p: Place, signal: AbortSignal): Promise<Foreca
     hourly: hourlyFields.join(','),
     daily: [...dailyFields, 'sunrise', 'sunset'].join(','),
   });
-  const r = await fetch('https://api.open-meteo.com/v1/forecast?' + q, {
-    signal: requestSignal(signal),
-  });
-  if (!r.ok) throw Error('Weather service unavailable');
-  const data: unknown = await r.json();
+  const data = await requestJson(
+    'https://api.open-meteo.com/v1/forecast?' + q,
+    signal,
+    'Weather service unavailable',
+  );
   if (!isForecast(data)) throw Error('Invalid weather response');
   return data;
 }

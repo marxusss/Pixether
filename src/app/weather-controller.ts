@@ -1,11 +1,14 @@
 import type { Instrument } from '../instrument/instrument.ts';
+import type { createTextForecast } from './text-forecast.ts';
 import { cachedForecast, FORECAST_REFRESH_MS } from '../weather/cache.ts';
-import { searchPlaces } from '../weather/forecast.ts';
+import { searchPlaces, type Place } from '../weather/forecast.ts';
 
+const RETRY_MS = 60000;
 export function createWeatherController(
   ui: Instrument,
   search: HTMLInputElement,
   invalidate: () => void,
+  text: ReturnType<typeof createTextForecast>,
 ) {
   const status = document.querySelector<HTMLElement>('#forecast-status');
   let lastUpdate: number | null = null;
@@ -19,6 +22,7 @@ export function createWeatherController(
     queryTimer = 0,
     refreshTimer = 0,
     userChose = false;
+  let searchSource: 'canvas' | 'text' | null = null;
   async function refresh() {
     request?.abort();
     clearTimeout(refreshTimer);
@@ -27,20 +31,24 @@ export function createWeatherController(
     request = ac;
     let delay = FORECAST_REFRESH_MS;
     try {
-      const old = ui.conditions().mode;
-      const { data, at } = await cachedForecast(ui.place, ac.signal);
+      const place = ui.place,
+        old = ui.conditions().mode;
+      const { data, at, stale } = await cachedForecast(place, ac.signal);
       if (ac.signal.aborted) return;
       ui.forecast(data);
+      text.forecast(data, place);
       lastUpdate = at;
-      updateStatus('Updated ' + timeLabel(at));
+      updateStatus((stale ? 'Stale · ' : 'Updated ') + timeLabel(at));
       if (old !== ui.conditions().mode) invalidate();
-      delay = Math.max(1000, FORECAST_REFRESH_MS - (Date.now() - at));
+      delay = stale ? RETRY_MS : Math.max(1000, FORECAST_REFRESH_MS - (Date.now() - at));
     } catch {
       if (!ac.signal.aborted) {
         ui.error('FORECAST UNAVAILABLE');
+        text.unavailable();
         updateStatus(
           lastUpdate === null ? 'Forecast unavailable' : 'Stale · ' + timeLabel(lastUpdate),
         );
+        delay = RETRY_MS;
       }
     } finally {
       if (request === ac) {
@@ -57,45 +65,84 @@ export function createWeatherController(
       request = null;
     } else void refresh();
   });
+  function cancelQuery() {
+    searchRequest?.abort();
+    searchRequest = null;
+    clearTimeout(queryTimer);
+  }
+  function closeSearch() {
+    if (searchSource === 'canvas') {
+      cancelQuery();
+      searchSource = null;
+    }
+    search.hidden = true;
+    ui.closeSearch();
+  }
   function openSearch() {
+    cancelQuery();
+    searchSource = 'canvas';
+    text.showResults([], '', selectPlace);
+    text.search.value = '';
     ui.search('');
     search.hidden = false;
     search.value = '';
     search.focus();
   }
-  function closeSearch() {
-    searchRequest?.abort();
-    clearTimeout(queryTimer);
-    search.hidden = true;
-    ui.closeSearch();
+  function selectPlace(place: Place) {
+    userChose = true;
+    cancelQuery();
+    searchSource = null;
+    closeSearch();
+    text.search.value = '';
+    text.showResults([], '', selectPlace);
+    lastUpdate = null;
+    updateStatus('Loading forecast');
+    ui.setPlace(place);
+    text.clear(place);
+    invalidate();
+    void refresh();
   }
-  search.addEventListener('input', () => {
-    const q = search.value.trim();
-    ui.search(q);
-    clearTimeout(queryTimer);
-    searchRequest?.abort();
+  function choose(i: number) {
+    const place = ui.results[i];
+    if (place) selectPlace(place);
+  }
+  function scheduleSearch(source: 'canvas' | 'text', value: string) {
+    cancelQuery();
+    if (source === 'text' && ui.searching) closeSearch();
+    searchSource = source;
+    const q = value.trim();
+    if (source === 'canvas') ui.search(q);
+    else
+      text.showResults(
+        [],
+        q.length >= 2 ? 'Searching…' : 'Enter at least two characters',
+        selectPlace,
+      );
     if (q.length < 2) return;
     queryTimer = window.setTimeout(async () => {
       const ac = new AbortController();
       searchRequest = ac;
       try {
-        const r = await searchPlaces(q, ac.signal);
-        if (!ac.signal.aborted) ui.found(r);
+        const places = await searchPlaces(q, ac.signal);
+        if (ac.signal.aborted) return;
+        if (source === 'canvas') ui.found(places);
+        else text.showResults(places, places.length ? 'Choose a city' : 'No results', selectPlace);
       } catch {
-        if (!ac.signal.aborted) ui.searchFailed();
+        if (ac.signal.aborted) return;
+        if (source === 'canvas') ui.searchFailed();
+        else text.showResults([], 'Search unavailable', selectPlace);
       }
     }, 200);
-  });
-  function choose(i: number) {
-    if (ui.choose(i)) {
-      userChose = true;
-      lastUpdate = null;
-      updateStatus('Loading forecast');
-      closeSearch();
-      invalidate();
-      void refresh();
-    }
   }
+  search.addEventListener('input', () => scheduleSearch('canvas', search.value));
+  text.search.addEventListener('input', () => scheduleSearch('text', text.search.value));
+  text.search.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      cancelQuery();
+      text.search.value = '';
+      text.showResults([], '', selectPlace);
+    }
+  });
   search.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeSearch();
     if (e.key === 'Enter') choose(ui.resultIndex);
@@ -105,16 +152,19 @@ export function createWeatherController(
     }
   });
   function start() {
-    refresh();
+    text.clear(ui.place);
+    void refresh();
     if (navigator.geolocation)
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          if (userChose || ui.searching) return;
+          if (userChose || ui.searching || searchSource === 'text') return;
           const { latitude, longitude } = position.coords;
+          const place = { name: 'Current location', latitude, longitude, admin1: 'LOCAL FORECAST' };
           lastUpdate = null;
           updateStatus('Loading forecast');
-          ui.setPlace({ name: 'Current location', latitude, longitude, admin1: 'LOCAL FORECAST' });
-          refresh();
+          ui.setPlace(place);
+          text.clear(place);
+          void refresh();
           invalidate();
         },
         () => {},

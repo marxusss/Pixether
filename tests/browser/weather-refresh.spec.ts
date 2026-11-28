@@ -59,3 +59,34 @@ test('weather refresh policy', async ({ page }) => {
   await page.waitForTimeout(300);
   expect(calls).toBe(2);
 });
+
+test('expired cached forecast survives an offline reload', async ({ page }) => {
+  let offline = false;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      value: () => {},
+      configurable: true,
+    });
+    // Exercise older-browser compatibility without the newer static AbortSignal helpers.
+    Object.defineProperty(AbortSignal, 'any', { value: undefined, configurable: true });
+    Object.defineProperty(AbortSignal, 'timeout', { value: undefined, configurable: true });
+  });
+  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
+    offline ? route.abort('internetdisconnected') : route.fulfill({ json: showcaseForecast() }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#forecast-status')).toContainText('Updated');
+  await page.evaluate(() => {
+    const key = 'pixether:forecasts:v1';
+    const entries = JSON.parse(localStorage.getItem(key) ?? '[]') as [string, { at: number }][];
+    if (!entries.length) throw Error('Forecast was not cached');
+    for (const [, entry] of entries) entry.at -= 16 * 60 * 1000;
+    localStorage.setItem(key, JSON.stringify(entries));
+  });
+  offline = true;
+  await page.reload();
+  await expect(page.locator('#forecast-status')).toContainText('Stale');
+  await page.getByText('Text forecast', { exact: true }).click();
+  await expect(page.locator('#text-current')).toContainText('Rain');
+  await expect(page.locator('#text-hourly tr')).toHaveCount(12);
+});

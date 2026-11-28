@@ -59,3 +59,74 @@ body {
 #attribution a {
   color: inherit;
 }
+
+#text-forecast {
+  display: inline-block;
+  margin-left: 5px;
+}
+#text-forecast summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+#text-forecast[open] {
+  display: block;
+  margin-left: 0;
+  margin-top: 6px;
+}
+#text-forecast section {
+  width: min(540px, calc(100vw - 26px));
+  max-height: min(65vh, 620px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  font-size: 14px;
+  background: #08121e;
+  border-radius: 4px;
+}
+#text-forecast h1 {
+  font-size: 18px;
+  margin: 8px 0;
+}
+#text-forecast h2 {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+#text-forecast p {
+  line-height: 1.4;
+  margin: 7px 0;
+}
+#text-forecast input,
+#text-forecast button {
+  font: inherit;
+  color: inherit;
+  background: #152c38;
+  border: 1px solid #7594a6;
+  border-radius: 4px;
+  padding: 7px;
+}
+#text-forecast input {
+  width: 100%;
+  font-size: 16px;
+}
+#text-forecast ul {
+  padding-left: 18px;
+  margin: 0;
+}
+#text-forecast li {
+  margin: 4px 0;
+}
+#text-forecast table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+#text-forecast td,
+#text-forecast th {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 1px solid #34505e;
+}
+#text-forecast :focus-visible {
+  outline: 2px solid #c9f3ff;
+  outline-offset: 2px;
+}

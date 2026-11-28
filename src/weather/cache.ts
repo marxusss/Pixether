@@ -29,13 +29,24 @@ function loadCache() {
   }
 }
 loadCache();
-export async function cachedForecast(p: Place, signal: AbortSignal): Promise<CachedForecast> {
+export async function cachedForecast(
+  p: Place,
+  signal: AbortSignal,
+): Promise<CachedForecast & { stale: boolean }> {
   const key = placeKey(p),
     entry = cache.get(key),
     now = Date.now();
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  if (entry && now >= entry.at && now - entry.at < FORECAST_REFRESH_MS) return entry;
-  const data = await getForecast(p, signal);
+  if (entry && now >= entry.at && now - entry.at < FORECAST_REFRESH_MS)
+    return { ...entry, stale: false };
+  let data: Forecast;
+  try {
+    data = await getForecast(p, signal);
+  } catch (error) {
+    if (!signal.aborted && entry && now >= entry.at && now - entry.at < RETENTION_MS)
+      return { ...entry, stale: true };
+    throw error;
+  }
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
   const result = { at: Date.now(), data };
   cache.delete(key);
@@ -51,5 +62,5 @@ export async function cachedForecast(p: Place, signal: AbortSignal): Promise<Cac
   } catch {
     /* Optional cache. */
   }
-  return result;
+  return { ...result, stale: false };
 }
