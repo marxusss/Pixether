@@ -60,7 +60,7 @@ export function carveDioramas(
     const heading = (((d.direction ?? 0) + 180) * Math.PI) / 180;
     const north = Math.cos(heading),
       east = Math.sin(heading);
-    const humidityInterior: number[] = [];
+    const reservoirInterior: number[] = [];
     const x0 = Math.max(0, Math.floor(cx - hx)),
       x1 = Math.min(WIDTH - 1, Math.ceil(cx + hx)),
       y0 = Math.max(0, Math.floor(cy - hy)),
@@ -129,13 +129,14 @@ export function carveDioramas(
           if (src && t > 0.33 && t < 0.59 && strength > 0.02 && code !== 27 && code !== 29)
             code = (d.strength < 0 ? 70 : 60) + level;
           if (v > h - 1.2) code = 6;
-        } else if (d.kind === 'humidity') {
+        } else if (d.kind === 'humidity' || d.kind === 'precip') {
           // Closed reservoir, with a world-horizontal free surface.
           // Raster traversal is top-to-bottom; fill the lowest interior cells
           // rather than filling along the card's rotated local x axis.
-          code = 16;
-          const left = 0.49,
-            right = 0.94,
+          const humidity = d.kind === 'humidity';
+          code = humidity ? 16 : 1;
+          const left = humidity ? 0.49 : 0.43,
+            right = humidity ? 0.94 : 0.72,
             top = 0.2,
             bottom = 0.78;
           if (q >= left && q <= right && t >= top && t <= bottom) {
@@ -144,40 +145,9 @@ export function carveDioramas(
             if (edge) code = 27;
             else {
               code = 117;
-              humidityInterior.push(k);
+              reservoirInterior.push(k);
             }
           }
-          if (v > h - 1.2) code = 6;
-        } else if (d.kind === 'precip') {
-          // Calibrated physical water sample and a bright arrow at the exact level.
-          const left = 0.43,
-            right = 0.6,
-            top = 0.22,
-            bottom = 0.76,
-            fill = bottom - (bottom - top) * strength;
-          const inside = q > left && q < right;
-          if (inside && t > top && t < top + 0.05 && strength > 0 && Math.floor(u) % 4 === 0)
-            code = 30 + level;
-          if (t >= top && t < bottom && Math.min(Math.abs(q - left), Math.abs(q - right)) * w < 0.9)
-            code = t >= Math.max(top, fill - 0.04) && t < fill + 0.04 && q < 0.5 ? 6 : 27;
-          if (inside && t >= fill && t < bottom && strength > 0) code = 112;
-          if (q >= left && q <= right && Math.abs(t - bottom) * h < 0.9) code = 27;
-          if (
-            q > right &&
-            q < right + 0.025 &&
-            t >= top &&
-            t <= bottom &&
-            Math.abs(
-              ((t - top) / (bottom - top)) * 5 - Math.round(((t - top) / (bottom - top)) * 5),
-            ) *
-              h <
-              1.2
-          )
-            code = 27;
-          const arrowX = (q - right) * w,
-            arrowY = Math.abs(t - fill) * h;
-          if (arrowX >= 2 && arrowX < 9 && (arrowY < 0.8 || (arrowX < 5 && arrowY < arrowX - 1)))
-            code = 29;
           if (v > h - 1.2) code = 6;
         } else {
           // Fit complete buildings into each chamber. Never clip a building
@@ -257,6 +227,17 @@ export function carveDioramas(
               branch = (treeH - row) * (0.22 + 0.15 * (row % 3));
             if (row < treeH && (tx < 0.8 || (row > 1 && tx < branch))) code = 113;
           }
+          // An evergreen shoreline occupies the non-urban half of the current card.
+          // Keep the foreground below the weather text and out of the rain collector.
+          if (current && code === 1 && q > 0.57 && q < 0.98 && !lake) {
+            const spacing = Math.max(6, Math.min(13, h * 0.15));
+            const column = Math.floor((u - w * 0.57) / spacing);
+            const tx = Math.abs(((u - w * 0.57) % spacing) - spacing / 2);
+            const variation = ((column * 17 + 5) % 11) / 10;
+            const treeHeight = Math.max(4, Math.min(h * 0.28, spacing * (0.85 + variation * 0.95)));
+            const branch = Math.max(0, (treeHeight - row) * (0.21 + 0.12 * (row % 3)));
+            if (row < treeHeight && (tx < 0.65 || (row > 1 && tx < branch))) code = 113;
+          }
           // Clouds use approximately isotropic lobes even in wide weekly strips.
           // Rain is born at their undersides, never at unrelated roof cells.
           const center = current
@@ -332,9 +313,9 @@ export function carveDioramas(
         }
         field[k] = code;
       }
-    const filled = Math.round(humidityInterior.length * strength);
-    for (let j = humidityInterior.length - filled; j < humidityInterior.length; j++)
-      field[humidityInterior[j]] = 116;
+    const filled = Math.round(reservoirInterior.length * strength);
+    for (let j = reservoirInterior.length - filled; j < reservoirInterior.length; j++)
+      field[reservoirInterior[j]] = 116;
   }
   return field;
 }

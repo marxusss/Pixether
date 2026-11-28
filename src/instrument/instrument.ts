@@ -63,6 +63,7 @@ export function createInstrument() {
     oy = 0,
     mobile = false;
   let dragging: Panel | null = null;
+  let nextOwner = 1;
   let arena: Rect = { x: 0, y: 0, w: 0, h: 0 };
   const toScreen = (r: Rect): Rect => ({
     x: ox + r.x * scale,
@@ -83,6 +84,7 @@ export function createInstrument() {
     Composite.add(engine.world, body);
     const p: Panel = {
       id,
+      owner: nextOwner++,
       rect: s,
       tone,
       body,
@@ -227,7 +229,7 @@ export function createInstrument() {
             z = v.y * sy;
           return { x: b.position.x + u * c - z * s, y: b.position.y + u * s + z * c };
         }),
-        { tone: p.tone, center: b.position, angle: b.angle },
+        { tone: p.tone, center: b.position, angle: b.angle, owner: p.owner },
       );
     });
     return out;
@@ -353,7 +355,9 @@ export function createInstrument() {
         hits,
         panels: panels.map((p) => ({
           id: p.id,
+          owner: p.owner,
           tone: p.tone,
+          damageCount: p.chips.length,
           movable: p.movable,
           x: p.body.position.x,
           y: p.body.position.y,

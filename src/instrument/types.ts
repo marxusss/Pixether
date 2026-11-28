@@ -15,6 +15,8 @@ export type Glyph = {
 };
 export type Panel = {
   id: string;
+  /** Stable for the lifetime of this card, even after rebuilding its Matter body. */
+  owner: number;
   rect: Rect;
   tone: number;
   body: Matter.Body;

@@ -47,7 +47,7 @@ export function chipPolygon(
   ];
   return Object.assign(
     points.map(([x, y]) => ({ x: at.x + x * c - y * s, y: at.y + x * s + y * c })),
-    { tone: 1, center: at, angle: p.body.angle },
+    { tone: 1, center: at, angle: p.body.angle, owner: p.owner },
   );
 }
 // Rebuild only the damaged tablet's collision shape. A coarse occupancy

@@ -43,3 +43,46 @@ test('a dry current chamber never seeds water or a rain collector', () => {
     expect(field.some((code) => code >= 80 && code <= 89)).toBe(false);
   }
 });
+
+test('precipitation shares the sealed gravity-oriented reservoir and has no dry-weather water', () => {
+  for (const strength of [0, 0.1, 0.45, 0.9, 1]) {
+    for (const angle of [0, 0.35, -0.5, 0.8]) {
+      const field = raster({ ...base, kind: 'precip', strength, angle });
+      let water = 0,
+        air = 0,
+        highestWater = Infinity,
+        lowestAir = -Infinity;
+      for (let k = 0; k < field.length; k++) {
+        const y = Math.floor(k / WIDTH);
+        if (field[k] === 116) {
+          water++;
+          highestWater = Math.min(highestWater, y);
+        }
+        if (field[k] === 117) {
+          air++;
+          lowestAir = Math.max(lowestAir, y);
+        }
+      }
+      expect(water + air).toBeGreaterThan(0);
+      expect(water / (water + air)).toBeCloseTo(strength, 2);
+      expect(highestWater).toBeGreaterThanOrEqual(lowestAir);
+      expect(field.includes(112)).toBe(false);
+      expect(field.some((code) => code >= 30 && code <= 39)).toBe(false);
+    }
+  }
+});
+
+test('dry current weather includes evergreen foreground on the right without extra buildings', () => {
+  const field = raster({ ...base, kind: 'current', mode: 'clear', strength: 0 });
+  let trees = 0,
+    buildings = 0;
+  for (let y = 0; y < HEIGHT; y++)
+    for (let x = 0; x < WIDTH; x++) {
+      if (x < base.x + base.w * 0.07) continue;
+      const code = field[y * WIDTH + x];
+      if (code === 113) trees++;
+      if (code === 8 || code === 114 || code === 115 || code === 20 || code === 28) buildings++;
+    }
+  expect(trees).toBeGreaterThan(20);
+  expect(buildings).toBe(0);
+});

@@ -40,7 +40,10 @@ const dailyFields = [
 type Measurement = number | null;
 export type Forecast = {
   timezone: string;
-  current: { time: string } & Record<(typeof currentFields)[number], Measurement>;
+  current: { time: string; interval?: number } & Record<
+    (typeof currentFields)[number],
+    Measurement
+  >;
   hourly: { time: string[] } & Record<(typeof hourlyFields)[number], Measurement[]>;
   daily: { time: string[]; sunrise: (string | null)[]; sunset: (string | null)[] } & Record<
     (typeof dailyFields)[number],
@@ -83,6 +86,10 @@ export function isForecast(value: unknown): value is Forecast {
   const current = value.current;
   return (
     typeof current.time === 'string' &&
+    (current.interval === undefined ||
+      (typeof current.interval === 'number' &&
+        Number.isFinite(current.interval) &&
+        current.interval > 0)) &&
     currentFields.every((k) => measurement(current[k])) &&
     series(value.hourly, hourlyFields, [], 1) &&
     series(value.daily, dailyFields, ['sunrise', 'sunset'], 7)
@@ -285,4 +292,13 @@ export function dailySimulation(f: Forecast, index: number): Conditions {
     return { ...conditions(forecast, null), ...sunPosition(forecast) };
   }
   return { ...conditions(null, mode), ...sunPosition(f, day + 'T12:00') };
+}
+
+/** Nice, explicitly labeled gauge ranges preserve visibility during drizzle and downpours. */
+export function precipitationGauge(amount: number | null | undefined) {
+  const value = amount != null && Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, value)));
+  const maximum =
+    [1, 2, 5, 10].map((step) => step * magnitude).find((step) => step >= value) ?? magnitude * 10;
+  return { value, maximum, fill: value / maximum };
 }

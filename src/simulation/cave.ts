@@ -27,6 +27,7 @@ import type { Conditions } from '../weather/forecast.ts';
 
 export type Polygon = readonly { x: number; y: number }[] & {
   tone?: number;
+  owner: number;
   center?: { x: number; y: number };
   angle?: number;
 };
@@ -72,9 +73,17 @@ const visibleBounds = (rect: DOMRect) => ({
   top: Math.max(4, Math.floor((-rect.top / rect.height) * HEIGHT)),
   bottom: Math.min(HEIGHT - 5, Math.ceil(((innerHeight - rect.top) / rect.height) * HEIGHT) - 1),
 });
-export function rasterize(polygons: Polygon[], rect: DOMRect) {
+export function rasterize(
+  polygons: Polygon[],
+  rect: DOMRect,
+  options: {
+    owners?: Uint32Array;
+    clipTo?: Uint32Array;
+    bounds?: ReturnType<typeof visibleBounds>;
+  } = {},
+) {
   const result = new Uint32Array(N);
-  const bounds = visibleBounds(rect);
+  const bounds = options.bounds ?? visibleBounds(rect);
   for (const poly of polygons) {
     const vs = poly.map((p) => ({
       x: ((p.x - rect.left) / rect.width) * WIDTH,
@@ -102,11 +111,14 @@ export function rasterize(polygons: Polygon[], rect: DOMRect) {
         const x0 = Math.max(bounds.left, Math.ceil(cross[k] - 0.5)),
           x1 = Math.min(bounds.right, Math.floor(cross[k + 1] - 0.5));
         for (let x = x0; x <= x1; x++) {
+          const index = y * WIDTH + x;
+          if (options.clipTo && options.clipTo[index] !== poly.owner) continue;
+          if (options.owners) options.owners[index] = poly.owner;
           const dx = x + 0.5 - cx,
             dy = y + 0.5 - cy;
           const u = Math.round(dx * c + dy * s + 128) & 255,
             v = Math.round(-dx * s + dy * c + 128) & 255;
-          result[y * WIDTH + x] = (poly.tone ?? 1) | (u << 8) | (v << 16);
+          result[index] = (poly.tone ?? 1) | (u << 8) | (v << 16);
         }
       }
     }
@@ -311,13 +323,6 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
         cell = cellOf(Matter.lightning, 10);
       if (matterOf(cell) === Matter.empty && controls.$.hold === 0) {
         if (
-          mini === 112 &&
-          (controls.$.reset !== 0 ||
-            (edit && was !== mini) ||
-            randf.sample() < controls.$.dt * 0.35)
-        )
-          cell = cellOf(Matter.water, 0);
-        else if (
           mini >= 30 &&
           mini <= 39 &&
           randf.sample() < controls.$.dt * (0.7 + d.f32(mini - 30) * 0.35)
@@ -476,6 +481,7 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
   const free = root.createComputePipeline({ compute: release(false) });
   const all = [resetQueue, pipeline, vacant, advance, free];
   let last = new Uint32Array(N),
+    lastOwners = new Uint32Array(N),
     lastChamber = new Uint32Array(N),
     lastRevision = -1,
     lastTime = performance.now(),
@@ -497,12 +503,14 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
       let next = last;
       changed = 0;
       if (edited) {
-        next = rasterize(weather.polygons(), rect);
+        const owners = new Uint32Array(N);
+        next = rasterize(weather.polygons(), rect, { owners });
         const surfaceMask = next.slice();
         const skyMap = new Uint32Array(N);
         const mini = carveDioramas(next, rect, weather.dioramas(), skyMap);
-        const damage = rasterize(weather.damage(), rect),
-          fractures = rasterize(weather.takeBroken(), rect);
+        // Damage follows its owning card, not the neighboring card's pixels.
+        const damage = rasterize(weather.damage(), rect, { clipTo: owners }),
+          fractures = rasterize(weather.takeBroken(), rect, { clipTo: lastOwners });
         for (let k = 0; k < N; k++)
           if (damage[k]) {
             next[k] = 0;
@@ -517,7 +525,11 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
           if (ink.cells[k] && surfaceMask[k]) next[k] = surfaceMask[k];
           if (next[k] !== last[k]) changed++;
           data[k] =
-            mini[k] | (lastChamber[k] << 8) | (fractures[k] && !next[k] && last[k] ? 65536 : 0);
+            mini[k] |
+            (lastChamber[k] << 8) |
+            (fractures[k] && !next[k] && last[k] && (!owners[k] || owners[k] === lastOwners[k])
+              ? 65536
+              : 0);
         }
         chamber.buffer.write(data.buffer);
         climate.buffer.write(skyMap);
@@ -525,6 +537,7 @@ export function createWeatherCave(root: TgpuRoot, cells: Cells, weather: Weather
         previous.buffer.write(last.buffer);
         mask.buffer.write(next.buffer);
         last = next;
+        lastOwners = owners;
         lastRevision = rev;
       }
       const w = weather.conditions(),

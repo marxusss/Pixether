@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   modeOf,
+  precipitationGauge,
   dailySimulation,
   forecastAt,
   sunPosition,
@@ -60,4 +61,23 @@ test('weekly selection uses forecast weather rather than current conditions', ()
   expect(dailySimulation(f, 2).rain).toBeGreaterThan(0);
   expect(dailySimulation(f, 3).mode).toBe('snowy');
   expect(dailySimulation(f, 0).mode).toBe('clear');
+});
+
+test('precipitation gauge dynamically scales from drizzle to exceptional rainfall', () => {
+  for (const [amount, maximum, fill] of [
+    [0, 1, 0],
+    [0.2, 1, 0.2],
+    [1.2, 2, 0.6],
+    [4, 5, 0.8],
+    [8, 10, 0.8],
+    [15, 20, 0.75],
+    [35, 50, 0.7],
+    [110, 200, 0.55],
+    [250, 500, 0.5],
+  ]) {
+    const result = precipitationGauge(amount);
+    expect(result.maximum).toBe(maximum);
+    expect(result.fill).toBeCloseTo(fill, 10);
+  }
+  expect(precipitationGauge(null).fill).toBe(0);
 });

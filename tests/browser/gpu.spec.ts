@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { showcaseForecast, multiDayForecast } from '../fixtures/weather.ts';
 import { browserControls, type Inspection } from './helpers.ts';
+import { precipitationGauge } from '../../src/weather/forecast.ts';
 import { Matter, Brush } from '../../src/simulation/materials.ts';
 test('scene-native weather instrument on WebGPU', async ({ page }) => {
   const errors: string[] = [];
@@ -407,16 +408,30 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   expect(
     rain.chambers.filter((m: number, k: number) => m === 17 && inCurrent(k)).length,
   ).toBeGreaterThan(0);
-  const humid = (k: number) => k === 16 || k === 116 || k === 117;
+  const humidityCard = await panel('humidity');
+  const precipCard = await panel('precip');
+  const inCard = (card: typeof current, k: number) => {
+    const dx = rain.view.left + (((k % rain.width) + 0.5) * rain.view.width) / rain.width - card.x;
+    const dy =
+      rain.view.top +
+      ((Math.floor(k / rain.width) + 0.5) * rain.view.height) / rain.height -
+      card.y;
+    const c = Math.cos(card.angle),
+      s = Math.sin(card.angle);
+    return Math.abs(dx * c + dy * s) < card.w / 2 && Math.abs(-dx * s + dy * c) < card.h / 2;
+  };
+  const reservoir = (code: number) => code === 116 || code === 117;
+  const humid = (code: number, k: number) =>
+    (code === 16 || reservoir(code)) && inCard(humidityCard, k);
   const wind = (k: number) => k === 12 || k === 13 || (k >= 60 && k <= 79);
   const humidityWater = rain.cells.filter(
-    (m: number, k: number) => m === Matter.water && humid(rain.chambers[k]),
+    (m: number, k: number) => m === Matter.water && humid(rain.chambers[k], k),
   ).length;
   const windWater = rain.cells.filter(
     (m: number, k: number) => m === Matter.water && wind(rain.chambers[k]),
   ).length;
   const humidityMist = rain.cells.filter(
-    (m: number, k: number) => m === Matter.mist && humid(rain.chambers[k]),
+    (m: number, k: number) => m === Matter.mist && humid(rain.chambers[k], k),
   ).length;
   const windTraces = rain.cells.filter(
     (m: number, k: number) => m === Matter.windTrace && wind(rain.chambers[k]),
@@ -431,7 +446,26 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
     JSON.stringify({ humidityWater, windWater, humidityMist, windTraces, rainCells }),
   );
   expect(humidityWater).toBeGreaterThan(20);
-  const humidityTank = rain.chambers.filter((code) => code === 116 || code === 117).length;
+  const humidityTank = rain.chambers.filter(
+    (code, k) => reservoir(code) && inCard(humidityCard, k),
+  ).length;
+  const precipitationTank = rain.chambers.filter(
+    (code, k) => reservoir(code) && inCard(precipCard, k),
+  ).length;
+  const precipitationWater = rain.cells.filter(
+    (m, k) => m === Matter.water && reservoir(rain.chambers[k]) && inCard(precipCard, k),
+  ).length;
+  expect(precipitationTank).toBeGreaterThan(20);
+  console.log(
+    'PRECIPITATION FILL',
+    precipitationWater,
+    precipitationTank,
+    precipitationWater / precipitationTank,
+  );
+  expect(precipitationWater / precipitationTank).toBeCloseTo(
+    precipitationGauge(high.current.precipitation).fill,
+    1,
+  );
   console.log('HUMIDITY FILL', humidityWater, humidityTank, humidityWater / humidityTank);
   expect(humidityWater / humidityTank).toBeGreaterThan(0.65);
   expect(humidityWater / humidityTank).toBeLessThan(0.9);
@@ -440,6 +474,7 @@ test('forecast dioramas and pickaxe', async ({ page }) => {
   expect(windTraces).toBeGreaterThan(0);
   expect(rainCells).toBeGreaterThan(10);
   await capture('natural-rain');
+  await capture('precipitation-reservoir');
   await click('brush:' + Brush.rock);
   const hourly = await panel('hourly');
   const rockBefore = await inspect();

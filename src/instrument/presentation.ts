@@ -1,5 +1,6 @@
 import {
   conditions,
+  precipitationGauge,
   description,
   forecastAt,
   sunPosition,
@@ -275,8 +276,8 @@ export function renderPanels(
         break;
       }
       case 'precip': {
-        const amount = Math.max(0, Number(c?.precipitation ?? 0));
-        mini(p, 9, 9, w - 18, hh - 18, 63, true, 'precip', Math.min(1, amount / 10));
+        const { value: amount, maximum, fill } = precipitationGauge(c?.precipitation);
+        mini(p, 9, 9, w - 18, hh - 18, 63, true, 'precip', fill);
         text(p, w < 200 ? 'RAIN' : 'PRECIPITATION', 17, 19, 12, 650, 'left', true);
         text(
           p,
@@ -286,7 +287,8 @@ export function renderPanels(
           mobile ? 20 : 25,
           700,
         );
-        text(p, '0-10 MM', w * 0.54, hh - 13, 10, 650, 'center', true);
+        text(p, '0-' + maximum + ' MM', w * 0.575, hh - 9, 10, 650, 'center', true);
+        text(p, 'LAST ' + Math.round((c?.interval ?? 900) / 60) + ' MIN', 17, hh - 14, 10, 500);
         text(p, 'CHANCE', w - 17, hh * 0.36, 11, 600, 'right', true);
         text(
           p,

@@ -8,6 +8,7 @@ export function showcaseForecast(): Forecast {
     timezone: 'UTC',
     current: {
       time: '2026-01-01T12:00',
+      interval: 900,
       temperature_2m: 16,
       apparent_temperature: 14,
       is_day: 1,
