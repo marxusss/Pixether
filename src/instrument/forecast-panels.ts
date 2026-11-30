@@ -319,7 +319,10 @@ export function renderForecastCard(p: Panel, w: number, hh: number, ctx: Context
     const wind = d.wind_speed_10m_max?.[selected];
     text(
       p,
-      'PRECIP ' + num(d.precipitation_sum?.[selected]) + ' mm  UV ' + num(d.uv_index_max?.[selected]),
+      'PRECIP ' +
+        num(d.precipitation_sum?.[selected]) +
+        ' mm  UV ' +
+        num(d.uv_index_max?.[selected]),
       12,
       hh * 0.3,
       mobile ? 10 : 14,
@@ -440,16 +443,7 @@ export function renderForecastCard(p: Panel, w: number, hh: number, ctx: Context
     );
   } else {
     text(p, label, 12, 17, j < 3 ? 15 : 12, 700);
-    text(
-      p,
-      num(d.precipitation_probability_max[j]) + '%',
-      w - 10,
-      17,
-      12,
-      600,
-      'right',
-      true,
-    );
+    text(p, num(d.precipitation_probability_max[j]) + '%', w - 10, 17, 12, 600, 'right', true);
     text(
       p,
       temp(d.temperature_2m_min[j]) + ' / ' + temp(d.temperature_2m_max[j]),
