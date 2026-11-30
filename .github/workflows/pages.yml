@@ -2,6 +2,8 @@ name: Deploy Pixether
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -11,12 +13,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  configure:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+    steps:
+      - name: Check publishing source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "PAGES_SOURCE=$mode"
+          if [ "$mode" != workflow ]; then
+            if gh api --method PUT "repos/$GITHUB_REPOSITORY/pages" -f build_type=workflow; then
+              echo 'Changed Pages publishing source to GitHub Actions.'
+            else
+              echo '::warning::Cannot change Pages settings with workflow permissions; trying deployment from main.'
+            fi
+          fi
   build:
+    needs: configure
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Audit public source and history
+        run: python3 scripts/audit-public.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -32,8 +58,6 @@ jobs:
       - name: Package corresponding source and notices
         run: bash scripts/package-release.sh
       - run: npm audit --omit=dev
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
@@ -52,3 +76,30 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify public website
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python3 - <<'PY'
+          import os, re, time, urllib.request, urllib.parse
+          base = os.environ['PAGE_URL'].rstrip('/') + '/'
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url, headers={'Cache-Control':'no-cache'}),timeout=15) as r:
+                  assert r.status == 200
+                  return r.read()
+          for attempt in range(12):
+              try:
+                  html=get(base+'?verify='+os.environ['GITHUB_SHA']).decode()
+                  asset=re.search(r'src="(\./assets/[^"]+\.js)"',html).group(1)
+                  js=get(urllib.parse.urljoin(base,asset))
+                  assert len(js)>10000
+                  assert b'Mozilla Public License Version 2.0' in get(base+'LICENSE.txt')
+                  assert b'Software Mansion' in get(base+'THIRD_PARTY_LICENSES/TypeGPU-Kit-MIT.txt')
+                  assert get(base+'PixetherSource.zip')[:4]==b'PK\x03\x04'
+                  print('PIXETHER_PUBLIC_OK',base,asset,len(js))
+                  break
+              except Exception as e:
+                  print('Website verification attempt',attempt+1,type(e).__name__)
+                  if attempt==11: raise
+                  time.sleep(10)
+          PY
