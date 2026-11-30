@@ -10,8 +10,6 @@
 
 <p align="center">
   <img src="media/demo.gif" width="760" alt="Pixether showing live weather, interactive forecast panels and liquid reservoirs">
-  <br>
-  <sub>Demo from the development build on an RTX 5090, using a sample forecast.</sub>
 </p>
 
 ## Features
