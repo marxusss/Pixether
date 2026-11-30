@@ -144,7 +144,7 @@ test('production forecast loads when opened in a background tab', async ({ page 
   await expect(page.locator('#text-daily tr')).toHaveCount(7);
 });
 
-test('production forecast recovers after a failed request when connection returns', async ({ page }) => {
+test('production forecast recovers after reconnect', async ({ page }) => {
   let offline = true;
   await page.addInitScript(() => {
     Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
