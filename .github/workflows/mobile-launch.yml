@@ -38,13 +38,23 @@ jobs:
             page.on('pageerror',e=>errors.push(e.message));
             page.on('requestfailed',r=>console.log('NETWORK_FAILURE',new URL(r.url()).hostname,r.failure()?.errorText));
             await page.addInitScript(()=>Object.defineProperty(navigator.geolocation,'getCurrentPosition',{value:()=>{},configurable:true}));
-            await page.goto('https://marxusss.github.io/Pixether/?mobile-test='+Date.now(),{waitUntil:'domcontentloaded'});
+            let published=false;
+            for(let attempt=0;attempt<24;attempt++){
+              await page.goto('https://marxusss.github.io/Pixether/?mobile-test='+Date.now(),{waitUntil:'domcontentloaded'});
+              if(await page.locator('#forecast-retry').count()){published=true;break;}
+              await new Promise(r=>setTimeout(r,10000));
+            }
+            if(!published)throw Error('Updated mobile build was not deployed');
             await page.waitForFunction(()=>document.querySelector('#forecast-status')?.textContent?.includes('Updated'),{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelector('#world')?.getAttribute('aria-busy')==='false',{},{timeout:60000});
             const state=await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,touch:navigator.maxTouchPoints,gpu:!!navigator.gpu,graphicsError:!document.querySelector('#error').hidden,weather:document.querySelector('#text-current').textContent,hours:document.querySelectorAll('#text-hourly tr').length,days:document.querySelectorAll('#text-daily tr').length,documentWidth:document.documentElement.scrollWidth}));
             console.log('MOBILE_STATE',JSON.stringify({device,engine,...state}));
             if(state.hours!==12||state.days!==7||state.documentWidth>state.width||(isChrome&&!state.touch))throw Error('Mobile forecast/layout failed');
-            if(!await page.locator('#text-forecast').evaluate(e=>e.open))await page.locator('#text-forecast summary')[state.touch?'tap':'click']();
+            await page.locator('#text-forecast').evaluate(e=>e.open=false);
+            const credits=await page.locator('#attribution').evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,background:getComputedStyle(el).backgroundColor}));
+            console.log('MOBILE_CREDITS',JSON.stringify({device,...credits}));
+            if(credits.width>=200||credits.height>=40||credits.background!=='rgba(0, 0, 0, 0)')throw Error('Credits still occupy a bar');
+            await page.locator('#text-forecast summary')[state.touch?'tap':'click']();
             const search=page.locator('#text-search');
             await search.fill('Portland');
             const result=page.getByRole('button',{name:/Portland, Oregon, United States/i}).first();
@@ -54,6 +64,8 @@ jobs:
             const layout=await page.locator('#text-forecast section').evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth,viewport:innerWidth}));
             console.log('MOBILE_SEARCH_OK',JSON.stringify({device,layout,errors}));
             if(layout.width>layout.viewport||errors.length)throw Error('Mobile layout or script errors');
+            await page.locator('#text-forecast summary')[state.touch?'tap':'click']();
+            await page.screenshot({path:'mobile.png'});
             await ctx.close();
           }finally{await browser.close();}
           JS
