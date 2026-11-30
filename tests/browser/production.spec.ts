@@ -143,3 +143,22 @@ test('production forecast loads when opened in a background tab', async ({ page 
   await expect(page.locator('#text-hourly tr')).toHaveCount(12);
   await expect(page.locator('#text-daily tr')).toHaveCount(7);
 });
+
+test('production forecast recovers after a failed request when connection returns', async ({ page }) => {
+  let offline = true;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      value: () => {},
+      configurable: true,
+    });
+  });
+  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
+    offline ? route.abort('internetdisconnected') : route.fulfill({ json: showcaseForecast() }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#forecast-status')).toContainText('Forecast unavailable');
+  offline = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#forecast-status')).toContainText('Updated');
+  await expect(page.locator('#text-hourly tr')).toHaveCount(12);
+});

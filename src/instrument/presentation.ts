@@ -90,6 +90,7 @@ export function renderPanels(
     mobile,
     page,
     forecast,
+    notice,
     selected,
     dayHour,
     playing,
@@ -201,7 +202,14 @@ export function renderPanels(
         text(p, 'CURRENT', 24, 27, 12, 650, 'left', true);
         if (w > 700) {
           text(p, temp(c?.temperature_2m), 28, 94, 64, 750);
-          text(p, c ? description(c.weather_code) : 'Loading forecast', w * 0.25, 63, 24, 650);
+          text(
+            p,
+            c ? description(c.weather_code) : notice || 'Loading forecast',
+            w * 0.25,
+            63,
+            24,
+            650,
+          );
           text(
             p,
             'H ' + temp(d?.temperature_2m_max[0]) + ' L ' + temp(d?.temperature_2m_min[0]),
@@ -213,7 +221,14 @@ export function renderPanels(
           text(p, 'FEELS ' + temp(c?.apparent_temperature), w * 0.25, 120, 16, 550);
         } else {
           text(p, temp(c?.temperature_2m), 24, mobile ? 79 : 92, mobile ? 56 : 68, 750);
-          text(p, c ? description(c.weather_code) : 'Loading forecast', 24, hh - 85, 18, 650);
+          text(
+            p,
+            c ? description(c.weather_code) : notice || 'Loading forecast',
+            24,
+            hh - 85,
+            18,
+            650,
+          );
           text(
             p,
             'H ' + temp(d?.temperature_2m_max[0]) + ' L ' + temp(d?.temperature_2m_min[0]),

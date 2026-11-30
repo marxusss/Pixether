@@ -42,7 +42,10 @@ export function createWeatherController(
       delay = stale ? RETRY_MS : Math.max(1000, FORECAST_REFRESH_MS - (Date.now() - at));
     } catch (error) {
       if (!ac.signal.aborted) {
-        console.warn('Pixether forecast request failed:', error instanceof Error ? error.name : 'Error');
+        console.warn(
+          'Pixether forecast request failed:',
+          error instanceof Error ? error.name : 'Error',
+        );
         ui.error('FORECAST UNAVAILABLE');
         text.unavailable();
         updateStatus(

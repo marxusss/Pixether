@@ -14,6 +14,7 @@ type Context = {
   mobile: boolean;
   page: number;
   forecast: Forecast | null;
+  notice: string;
   selected: number;
   dayHour: number | null;
   playing: boolean;
@@ -48,7 +49,7 @@ export function renderHourly(p: Panel, w: number, hh: number, ctx: Context) {
   text(p, 'NEXT 12 HOURS', 18, 19, compact ? 11 : 14, 700, 'left', true);
   button(p, expanded ? 'page:0' : 'page:1', expanded ? 'BACK' : 'EXPAND >', w - 95, 2, 90, 26);
   if (!h) {
-    text(p, 'Loading forecast', 18, 45);
+    text(p, ctx.notice || 'Loading forecast', 18, 45);
     return;
   }
   if (expanded && forecastDetail) {
@@ -265,7 +266,7 @@ export function renderDaily(p: Panel, w: number, hh: number, ctx: Context) {
   text(p, '7 DAY OUTLOOK', 18, 19, compact ? 11 : 14, 700, 'left', true);
   button(p, expanded ? 'page:0' : 'page:2', expanded ? 'BACK' : 'EXPAND >', w - 95, 2, 90, 26);
   if (!d) {
-    text(p, 'Loading forecast', 18, 45);
+    text(p, ctx.notice || 'Loading forecast', 18, 45);
     return;
   }
   const showH = expanded ? (mobile ? 181 : 210) : 0;
