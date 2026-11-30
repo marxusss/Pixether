@@ -11,7 +11,7 @@ import {
 } from '../weather/forecast.ts';
 import { createDrawingCommands, brushTools } from './drawing-commands.ts';
 import type { Panel } from './types.ts';
-import { renderHourly, renderDaily } from './forecast-panels.ts';
+import { renderHourly, renderDaily, renderForecastCard } from './forecast-panels.ts';
 
 export type PresentationState = {
   forecast: Forecast | null;
@@ -105,6 +105,10 @@ export function renderPanels(
   for (const p of panels) {
     const w = p.rect.w / scale,
       hh = p.rect.h / scale;
+    if (/^(hour-card:|day-hour-card:|day-card:|daily-header$|daily-stats$)/.test(p.id)) {
+      renderForecastCard(p, w, hh, forecastContext);
+      continue;
+    }
     switch (p.id) {
       case 'tools': {
         const labels = [
