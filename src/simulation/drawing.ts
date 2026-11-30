@@ -298,9 +298,9 @@ export function createDrawing(options: {
         d.vec3f(0.069, 0.089, 0.11),
         std.smoothstep(0.59, 0.88, shade),
       );
-      return facade + std.min(face * 0.08, d.vec3f(0.075));
+      return facade + std.min(face * 0.22, d.vec3f(0.24));
     }
-    if (matter === Matter.window) return d.vec3f(1.5, 0.83, 0.28);
+    if (matter === Matter.window) return d.vec3f(3.4, 2.0, 0.72);
     if (matter === Matter.daylightWindow)
       return d.vec3f(0.3, 0.39, 0.43) + std.min(face * 0.12, d.vec3f(0.12));
     if (matter === Matter.gauge)
