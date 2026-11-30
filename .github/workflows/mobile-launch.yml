@@ -1,0 +1,59 @@
+name: Public mobile smoke
+on:
+  push:
+    branches: [diagnose/mobile-launch]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.engine == 'webkit'
+        run: npx playwright install --with-deps webkit
+      - name: Test public site in mobile emulation
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium,webkit,devices} from '@playwright/test';
+          const engine=process.env.ENGINE;
+          const isChrome=engine==='chromium';
+          const browser=await (isChrome?chromium:webkit).launch(isChrome?{channel:'chrome',headless:true,args:['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-features=Vulkan','--disable-vulkan-surface','--disable-gpu-sandbox']}: {headless:true});
+          try{
+            const device=isChrome?'Pixel 7':'iPhone 15';
+            const ctx=await browser.newContext({...devices[device]});
+            const page=await ctx.newPage();
+            const errors=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            page.on('requestfailed',r=>console.log('NETWORK_FAILURE',new URL(r.url()).hostname,r.failure()?.errorText));
+            await page.addInitScript(()=>Object.defineProperty(navigator.geolocation,'getCurrentPosition',{value:()=>{},configurable:true}));
+            await page.goto('https://marxusss.github.io/Pixether/?mobile-test='+Date.now(),{waitUntil:'domcontentloaded'});
+            await page.waitForFunction(()=>document.querySelector('#forecast-status')?.textContent?.includes('Updated'),{},{timeout:30000});
+            await page.waitForFunction(()=>document.querySelector('#world')?.getAttribute('aria-busy')==='false',{},{timeout:60000});
+            const state=await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,touch:navigator.maxTouchPoints,gpu:!!navigator.gpu,graphicsError:!document.querySelector('#error').hidden,weather:document.querySelector('#text-current').textContent,hours:document.querySelectorAll('#text-hourly tr').length,days:document.querySelectorAll('#text-daily tr').length,documentWidth:document.documentElement.scrollWidth}));
+            console.log('MOBILE_STATE',JSON.stringify({device,engine,...state}));
+            if(state.hours!==12||state.days!==7||state.documentWidth>state.width||!state.touch)throw Error('Mobile forecast/layout failed');
+            if(!await page.locator('#text-forecast').evaluate(e=>e.open))await page.locator('#text-forecast summary').tap();
+            const search=page.locator('#text-search');
+            await search.fill('Portland');
+            const result=page.getByRole('button',{name:/Portland, Oregon, United States/i}).first();
+            await result.waitFor({timeout:20000});
+            await result.tap();
+            await page.waitForFunction(()=>document.querySelector('#text-location')?.textContent?.includes('Portland')&&document.querySelector('#forecast-status')?.textContent?.includes('Updated'),{},{timeout:30000});
+            const layout=await page.locator('#text-forecast section').evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth,viewport:innerWidth}));
+            console.log('MOBILE_SEARCH_OK',JSON.stringify({device,layout,errors}));
+            if(layout.width>layout.viewport||errors.length)throw Error('Mobile layout or script errors');
+            await ctx.close();
+          }finally{await browser.close();}
+          JS
