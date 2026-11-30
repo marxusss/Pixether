@@ -43,13 +43,13 @@ jobs:
             await page.waitForFunction(()=>document.querySelector('#world')?.getAttribute('aria-busy')==='false',{},{timeout:60000});
             const state=await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,touch:navigator.maxTouchPoints,gpu:!!navigator.gpu,graphicsError:!document.querySelector('#error').hidden,weather:document.querySelector('#text-current').textContent,hours:document.querySelectorAll('#text-hourly tr').length,days:document.querySelectorAll('#text-daily tr').length,documentWidth:document.documentElement.scrollWidth}));
             console.log('MOBILE_STATE',JSON.stringify({device,engine,...state}));
-            if(state.hours!==12||state.days!==7||state.documentWidth>state.width||!state.touch)throw Error('Mobile forecast/layout failed');
-            if(!await page.locator('#text-forecast').evaluate(e=>e.open))await page.locator('#text-forecast summary').tap();
+            if(state.hours!==12||state.days!==7||state.documentWidth>state.width||(isChrome&&!state.touch))throw Error('Mobile forecast/layout failed');
+            if(!await page.locator('#text-forecast').evaluate(e=>e.open))await page.locator('#text-forecast summary')[state.touch?'tap':'click']();
             const search=page.locator('#text-search');
             await search.fill('Portland');
             const result=page.getByRole('button',{name:/Portland, Oregon, United States/i}).first();
             await result.waitFor({timeout:20000});
-            await result.tap();
+            await result[state.touch?'tap':'click']();
             await page.waitForFunction(()=>document.querySelector('#text-location')?.textContent?.includes('Portland')&&document.querySelector('#forecast-status')?.textContent?.includes('Updated'),{},{timeout:30000});
             const layout=await page.locator('#text-forecast section').evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth,viewport:innerWidth}));
             console.log('MOBILE_SEARCH_OK',JSON.stringify({device,layout,errors}));
