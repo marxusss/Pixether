@@ -126,3 +126,20 @@ test('disabled JavaScript shows an explicit requirement instead of a stalled for
     await context.close();
   }
 });
+
+test('production forecast loads when opened in a background tab', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      value: () => {},
+      configurable: true,
+    });
+  });
+  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) =>
+    route.fulfill({ json: showcaseForecast() }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#forecast-status')).toContainText('Updated', { timeout: 30000 });
+  await expect(page.locator('#text-hourly tr')).toHaveCount(12);
+  await expect(page.locator('#text-daily tr')).toHaveCount(7);
+});

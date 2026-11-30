@@ -55,6 +55,12 @@ jobs:
           PIXETHER_UNIT: '1'
         run: npm run test:unit
       - run: npm run build
+      - name: Verify background-tab forecast
+        env:
+          PIXETHER_PRODUCTION: '1'
+          PIXETHER_BROWSER: chrome
+          PIXETHER_DEFAULT_GPU: '1'
+        run: npm test -- --grep 'production forecast loads when opened in a background tab'
       - name: Package corresponding source and notices
         run: bash scripts/package-release.sh
       - run: npm audit --omit=dev
@@ -103,3 +109,35 @@ jobs:
                   if attempt==11: raise
                   time.sleep(10)
           PY
+
+  live-forecast:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify live forecast on public Pages URL
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium} from '@playwright/test';
+          const browser=await chromium.launch({channel:'chrome',headless:true});
+          try {
+            const page=await browser.newPage();
+            await page.addInitScript(()=>{
+              Object.defineProperty(navigator.geolocation,'getCurrentPosition',{value:()=>{},configurable:true});
+              Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});
+            });
+            page.on('requestfailed',r=>console.log('REQUEST_FAILED',new URL(r.url()).hostname,r.failure()));
+            page.on('response',r=>{if(r.url().includes('open-meteo'))console.log('WEATHER_HTTP',r.status());});
+            await page.goto('https://marxusss.github.io/Pixether/?verify='+process.env.GITHUB_SHA);
+            await page.waitForFunction(()=>document.querySelector('#forecast-status')?.textContent?.includes('Updated'),{},{timeout:30000});
+            const data=await page.evaluate(()=>({status:document.querySelector('#forecast-status')?.textContent,current:document.querySelector('#text-current')?.textContent,hours:document.querySelectorAll('#text-hourly tr').length,days:document.querySelectorAll('#text-daily tr').length}));
+            console.log('PIXETHER_LIVE_FORECAST',JSON.stringify(data));
+            if(data.hours!==12||data.days!==7)throw Error('Incomplete live forecast');
+          }finally{await browser.close();}
+          JS

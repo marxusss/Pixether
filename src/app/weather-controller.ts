@@ -26,7 +26,6 @@ export function createWeatherController(
   async function refresh() {
     request?.abort();
     clearTimeout(refreshTimer);
-    if (document.hidden) return;
     const ac = new AbortController();
     request = ac;
     let delay = FORECAST_REFRESH_MS;
@@ -41,8 +40,9 @@ export function createWeatherController(
       updateStatus((stale ? 'Stale · ' : 'Updated ') + timeLabel(at));
       if (old !== ui.conditions().mode) invalidate();
       delay = stale ? RETRY_MS : Math.max(1000, FORECAST_REFRESH_MS - (Date.now() - at));
-    } catch {
+    } catch (error) {
       if (!ac.signal.aborted) {
+        console.warn('Pixether forecast request failed:', error instanceof Error ? error.name : 'Error');
         ui.error('FORECAST UNAVAILABLE');
         text.unavailable();
         updateStatus(
@@ -58,13 +58,17 @@ export function createWeatherController(
       }
     }
   }
+  // Always finish a requested forecast, even if the tab was opened in the background.
+  // Suspend only periodic refreshes while hidden, not the initial or selected-city request.
+  function resume() {
+    if (!document.hidden && !request) void refresh();
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      clearTimeout(refreshTimer);
-      request?.abort();
-      request = null;
-    } else void refresh();
+    if (document.hidden) clearTimeout(refreshTimer);
+    else resume();
   });
+  window.addEventListener('focus', resume);
+  window.addEventListener('online', resume);
   function cancelQuery() {
     searchRequest?.abort();
     searchRequest = null;
