@@ -3,6 +3,8 @@
 <p align="center">An interactive pixel weather forecast and material sandbox.</p>
 
 <p align="center">
+  <a href="https://marxusss.github.io/Pixether/"><strong>Live Demo</strong></a>
+  &nbsp;·&nbsp;
   <a href="https://www.linkedin.com/in/max-vorwaller-724418259/">LinkedIn</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/marxusss/Pixether">Star on GitHub</a>
