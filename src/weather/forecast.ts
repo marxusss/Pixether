@@ -197,7 +197,11 @@ export async function getForecast(p: Place, signal: AbortSignal): Promise<Foreca
     if (
       signal.aborted ||
       !(error instanceof Error) ||
-      !(error.name === 'TypeError' || error.name === 'AbortError' || /HTTP 5\d\d/.test(error.message))
+      !(
+        error.name === 'TypeError' ||
+        error.name === 'AbortError' ||
+        /HTTP 5\d\d/.test(error.message)
+      )
     )
       throw error;
     // One bounded retry for transient connectivity, timeout or server failures.

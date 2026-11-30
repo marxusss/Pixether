@@ -163,7 +163,9 @@ test('production forecast recovers after reconnect', async ({ page }) => {
   await expect(page.locator('#text-hourly tr')).toHaveCount(12);
 });
 
-test('mobile forecast retries a transient failure and keeps the credits compact', async ({ page }) => {
+test('mobile forecast retries a transient failure and keeps the credits compact', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 393, height: 700 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
@@ -180,6 +182,8 @@ test('mobile forecast retries a transient failure and keeps the credits compact'
   await expect(page.locator('#forecast-status')).toContainText('Updated', { timeout: 30000 });
   expect(calls).toBe(2);
   await expect(page.locator('#forecast-retry')).toBeHidden();
+  await expect(page.locator('#world')).toHaveAttribute('aria-busy', 'false', { timeout: 60000 });
+  await page.locator('#text-forecast').evaluate((el) => el.removeAttribute('open'));
   const credits = await page.locator('#attribution').boundingBox();
   expect(credits!.width).toBeLessThan(200);
   expect(credits!.height).toBeLessThan(40);
