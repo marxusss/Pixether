@@ -11,9 +11,11 @@ export function createWeatherController(
   text: ReturnType<typeof createTextForecast>,
 ) {
   const status = document.querySelector<HTMLElement>('#forecast-status');
+  const retry = document.querySelector<HTMLButtonElement>('#forecast-retry');
   let lastUpdate: number | null = null;
   const updateStatus = (message: string) => {
     if (status) status.textContent = message;
+    if (retry) retry.hidden = !/^(Forecast unavailable|Stale)/.test(message);
   };
   const timeLabel = (at: number) =>
     new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -28,6 +30,7 @@ export function createWeatherController(
     clearTimeout(refreshTimer);
     const ac = new AbortController();
     request = ac;
+    if (retry) retry.hidden = true;
     let delay = FORECAST_REFRESH_MS;
     try {
       const place = ui.place,
@@ -44,7 +47,7 @@ export function createWeatherController(
       if (!ac.signal.aborted) {
         console.warn(
           'Pixether forecast request failed:',
-          error instanceof Error ? error.name : 'Error',
+          error instanceof Error ? error.message : 'Error',
         );
         ui.error('FORECAST UNAVAILABLE');
         text.unavailable();
@@ -72,6 +75,7 @@ export function createWeatherController(
   });
   window.addEventListener('focus', resume);
   window.addEventListener('online', resume);
+  retry?.addEventListener('click', () => void refresh());
   function cancelQuery() {
     searchRequest?.abort();
     searchRequest = null;

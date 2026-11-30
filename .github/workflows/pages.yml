@@ -60,7 +60,7 @@ jobs:
           PIXETHER_PRODUCTION: '1'
           PIXETHER_BROWSER: chrome
           PIXETHER_DEFAULT_GPU: '1'
-        run: npm test -- --grep 'production forecast (loads when opened|recovers after)'
+        run: npm test -- --grep 'production forecast (loads when opened|recovers after)|mobile forecast retries'
       - name: Package corresponding source and notices
         run: bash scripts/package-release.sh
       - run: npm audit --omit=dev

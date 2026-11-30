@@ -162,3 +162,29 @@ test('production forecast recovers after reconnect', async ({ page }) => {
   await expect(page.locator('#forecast-status')).toContainText('Updated');
   await expect(page.locator('#text-hourly tr')).toHaveCount(12);
 });
+
+test('mobile forecast retries a transient failure and keeps the credits compact', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 700 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      value: () => {},
+      configurable: true,
+    });
+  });
+  let calls = 0;
+  await page.route('https://api.open-meteo.com/v1/forecast?**', (route) => {
+    calls++;
+    return calls === 1 ? route.abort('failed') : route.fulfill({ json: showcaseForecast() });
+  });
+  await page.goto('/');
+  await expect(page.locator('#forecast-status')).toContainText('Updated', { timeout: 30000 });
+  expect(calls).toBe(2);
+  await expect(page.locator('#forecast-retry')).toBeHidden();
+  const credits = await page.locator('#attribution').boundingBox();
+  expect(credits!.width).toBeLessThan(200);
+  expect(credits!.height).toBeLessThan(40);
+  await page.getByText('Text forecast', { exact: true }).click();
+  await expect(page.locator('#text-hourly tr')).toHaveCount(12);
+  await expect(page.locator('#text-daily tr')).toHaveCount(7);
+  await expect(page.getByRole('link', { name: 'Licenses' })).toBeVisible();
+});

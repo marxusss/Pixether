@@ -147,7 +147,7 @@ async function requestJson(url: string, signal: AbortSignal, message: string): P
   const timeout = setTimeout(abort, 10000);
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw Error(message);
+    if (!response.ok) throw Error(`${message} (HTTP ${response.status})`);
     return await response.json();
   } finally {
     clearTimeout(timeout);
@@ -188,11 +188,22 @@ export async function getForecast(p: Place, signal: AbortSignal): Promise<Foreca
     hourly: hourlyFields.join(','),
     daily: [...dailyFields, 'sunrise', 'sunset'].join(','),
   });
-  const data = await requestJson(
-    'https://api.open-meteo.com/v1/forecast?' + q,
-    signal,
-    'Weather service unavailable',
-  );
+  const url = 'https://api.open-meteo.com/v1/forecast?' + q;
+  const request = () => requestJson(url, signal, 'Weather service unavailable');
+  let data: unknown;
+  try {
+    data = await request();
+  } catch (error) {
+    if (
+      signal.aborted ||
+      !(error instanceof Error) ||
+      !(error.name === 'TypeError' || error.name === 'AbortError' || /HTTP 5\d\d/.test(error.message))
+    )
+      throw error;
+    // One bounded retry for transient connectivity, timeout or server failures.
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    data = await request();
+  }
   if (!isForecast(data)) throw Error('Invalid weather response');
   return data;
 }

@@ -38,23 +38,30 @@
     />
     <output id="error" role="alert" hidden></output>
     <aside id="attribution">
-      Weather data:
-      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> ·
-      <a
-        href="https://creativecommons.org/licenses/by/4.0/"
-        target="_blank"
-        rel="noopener noreferrer"
-        >CC BY 4.0</a
-      >
-      · <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> ·
-      <a href="https://github.com/marxusss/Pixether" target="_blank" rel="noopener noreferrer"
-        >Source</a
-      >
-      · <a href="./NOTICE.txt" target="_blank" rel="noopener noreferrer">Licenses</a> ·
-      <span id="forecast-status" role="status">Loading forecast</span>
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+      <button id="forecast-retry" type="button" hidden>Retry</button>
       <details id="text-forecast">
         <summary>Text forecast</summary>
         <section aria-label="Text weather forecast">
+          <p id="forecast-status" role="status">Loading forecast</p>
+          <p>
+            Weather data:
+            <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+            ·
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >CC BY 4.0</a
+            >
+            ·
+            <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+            ·
+            <a href="https://github.com/marxusss/Pixether" target="_blank" rel="noopener noreferrer"
+              >Source</a
+            >
+            · <a href="./NOTICE.txt" target="_blank" rel="noopener noreferrer">Licenses</a>
+          </p>
           <button id="graphics-retry" type="button" hidden>Reload graphics</button>
           <h1 id="text-location">Seattle</h1>
           <p id="text-current">Loading forecast</p>
