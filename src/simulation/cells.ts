@@ -165,14 +165,14 @@ const TRAITS: Record<keyof typeof Matter, Traits> = {
     kind: Kind.fixed,
     density: FIXED,
     albedo: [0.6, 0.42, 0.2],
-    glow: [1.45, 0.86, 0.3],
+    glow: [4.2, 2.55, 0.9],
   }),
   gauge: material({ kind: Kind.fixed, density: FIXED, albedo: [0.28, 0.42, 0.48] }),
   daylightWindow: material({
     kind: Kind.fixed,
     density: FIXED,
     albedo: [0.5, 0.43, 0.32],
-    glow: [0.55, 0.34, 0.13],
+    glow: [1.1, 0.72, 0.32],
   }),
   lightning: material({
     kind: Kind.gas,
